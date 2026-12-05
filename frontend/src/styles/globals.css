@@ -1,0 +1,128 @@
+@import "./tokens.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+    background-color: var(--df-bg-canvas);
+    color: var(--df-text-primary);
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: "Chakra Petch", "Inter", sans-serif;
+    letter-spacing: 0.015em;
+  }
+
+  *:focus-visible {
+    outline: none;
+    box-shadow: var(--df-focus-ring);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Cosmic Obsidian Arena Ambient Mesh + Subtle Grid */
+.arena-bg {
+  background-image:
+    radial-gradient(ellipse 60% 45% at 15% 0%, rgba(139, 92, 246, 0.13), transparent 65%),
+    radial-gradient(ellipse 50% 40% at 88% 8%, rgba(0, 229, 255, 0.1), transparent 60%),
+    linear-gradient(to right, rgba(42, 51, 88, 0.2) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(42, 51, 88, 0.2) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 42px 42px, 42px 42px;
+}
+
+/* Topographic Tactical Contour Map Overlay (for Campaign Node Map) */
+.topo-map-bg {
+  background-color: #070c17;
+  background-image:
+    radial-gradient(circle at 25% 35%, rgba(0, 229, 255, 0.14) 0, transparent 42%),
+    radial-gradient(circle at 78% 60%, rgba(139, 92, 246, 0.16) 0, transparent 45%),
+    repeating-radial-gradient(
+      circle at 28% 40%,
+      transparent 0,
+      transparent 22px,
+      rgba(0, 229, 255, 0.055) 23px,
+      transparent 24px
+    ),
+    repeating-radial-gradient(
+      circle at 75% 65%,
+      transparent 0,
+      transparent 28px,
+      rgba(139, 92, 246, 0.06) 29px,
+      transparent 30px
+    );
+}
+
+/* Tactical Chamfered Corner Cuts */
+.hud-chamfer {
+  clip-path: polygon(
+    0 10px,
+    10px 0,
+    calc(100% - 10px) 0,
+    100% 10px,
+    100% calc(100% - 10px),
+    calc(100% - 10px) 100%,
+    10px 100%,
+    0 calc(100% - 10px)
+  );
+}
+
+.hud-chamfer-sm {
+  clip-path: polygon(
+    0 6px,
+    6px 0,
+    calc(100% - 6px) 0,
+    100% 6px,
+    100% calc(100% - 6px),
+    calc(100% - 6px) 100%,
+    6px 100%,
+    0 calc(100% - 6px)
+  );
+}
+
+/* Hexagonal Node Shape */
+.hud-hex {
+  clip-path: polygon(50% 0%, 95% 25%, 95% 75%, 50% 100%, 5% 75%, 5% 25%);
+}
+
+/* Hazard Caution Stripe */
+.hud-hazard-stripe {
+  background: repeating-linear-gradient(
+    -45deg,
+    rgba(255, 184, 0, 0.13),
+    rgba(255, 184, 0, 0.13) 8px,
+    transparent 8px,
+    transparent 16px
+  );
+}
+
+/* Gaming Gradient Primary CTA */
+.btn-arena-gradient {
+  background: var(--df-cta-bg);
+}
+
+/* Custom sleek HUD scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: var(--df-bg-canvas);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--df-border-default);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--df-accent-primary);
+}

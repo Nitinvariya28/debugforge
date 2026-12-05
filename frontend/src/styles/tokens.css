@@ -1,0 +1,127 @@
+:root,
+[data-theme="dark"] {
+  /* Deep Cosmic Obsidian Surfaces (inspired by Nexus Frontier / SkillArena) */
+  --df-bg-canvas: #06070d;
+  --df-bg-primary: #0b0d18;
+  --df-bg-surface: #111424;
+  --df-bg-elevated: #191e36;
+  --df-bg-code: #080a13;
+  --df-bg-glass: rgba(11, 13, 24, 0.88);
+
+  /* Crisp HUD Borders */
+  --df-border-subtle: #1d233d;
+  --df-border-default: #2a3358;
+  --df-border-strong: #3e4c80;
+  --df-border-accent: rgba(139, 92, 246, 0.55);
+  --df-focus-ring: 0 0 0 2px #06070d, 0 0 0 4px #00e5ff;
+
+  /* Signature Cosmic Violet + Volt Cyan + Champion Gold Accents */
+  --df-cta-bg: linear-gradient(135deg, #7c3aed 0%, #06b6d4 100%);
+  --df-cta-solid: #7c3aed;
+  --df-cta-hover: #8b5cf6;
+  --df-cta-text: #ffffff;
+
+  --df-accent-primary: #8b5cf6;
+  --df-accent-primary-hover: #7c3aed;
+  --df-accent-primary-soft: rgba(139, 92, 246, 0.16);
+  --df-accent-neon: #a78bfa;
+  --df-accent-cyan: #00e5ff;
+  --df-accent-cyan-soft: rgba(0, 229, 255, 0.13);
+  --df-accent-crimson: #ff3b5c;
+  --df-accent-crimson-soft: rgba(255, 59, 92, 0.15);
+  --df-accent-gold: #ffb800;
+  --df-accent-gold-soft: rgba(255, 184, 0, 0.14);
+  --df-accent-blue: #3b82f6;
+
+  /* Text Hierarchy */
+  --df-text-primary: #f4f6ff;
+  --df-text-secondary: #a2aed1;
+  --df-text-muted: #69779e;
+  --df-text-inverse: #ffffff;
+
+  /* Semantic Status & Severity */
+  --df-status-pass: #10e588;
+  --df-sev-critical: #ff3b5c;
+  --df-sev-high: #ff7a2f;
+  --df-sev-medium: #ffb800;
+  --df-sev-low: #00e5ff;
+
+  /* Depth & Atmospheric Glows */
+  --df-shadow-card: 0 6px 24px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --df-shadow-modal: 0 24px 70px rgba(0, 0, 0, 0.85), 0 0 0 1px #2a3358;
+  --df-glow-cyan: 0 0 24px rgba(0, 229, 255, 0.25);
+  --df-glow-violet: 0 0 28px rgba(139, 92, 246, 0.28);
+  --df-glow-crimson: 0 0 24px rgba(255, 59, 92, 0.26);
+  --df-glow-gold: 0 0 24px rgba(255, 184, 0, 0.26);
+  --df-glow-pass: 0 0 24px rgba(16, 229, 136, 0.25);
+
+  /* Unified Variable Aliases */
+  --df-bg-base: var(--df-bg-canvas);
+  --df-border: var(--df-border-subtle);
+  --df-accent: var(--df-accent-cyan);
+  --df-danger: var(--df-sev-critical);
+  --df-warning: var(--df-sev-medium);
+  --df-success: var(--df-status-pass);
+  --df-info: var(--df-sev-low);
+  --df-font-mono: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, monospace;
+}
+
+[data-theme="light"] {
+  --df-bg-canvas: #eef1fa;
+  --df-bg-primary: #ffffff;
+  --df-bg-surface: #f8f9ff;
+  --df-bg-elevated: #e8ecf9;
+  --df-bg-code: #f2f4fc;
+  --df-bg-glass: rgba(255, 255, 255, 0.92);
+
+  --df-border-subtle: #d5dcf0;
+  --df-border-default: #bcc7e5;
+  --df-border-strong: #8fa1d1;
+  --df-border-accent: rgba(109, 40, 217, 0.48);
+  --df-focus-ring: 0 0 0 2px #ffffff, 0 0 0 4px #6d28d9;
+
+  --df-cta-bg: linear-gradient(135deg, #6d28d9 0%, #0284c7 100%);
+  --df-cta-solid: #6d28d9;
+  --df-cta-hover: #5b21b6;
+  --df-cta-text: #ffffff;
+
+  --df-accent-primary: #6d28d9;
+  --df-accent-primary-hover: #5b21b6;
+  --df-accent-primary-soft: rgba(109, 40, 217, 0.11);
+  --df-accent-neon: #6d28d9;
+  --df-accent-cyan: #0284c7;
+  --df-accent-cyan-soft: rgba(2, 132, 199, 0.11);
+  --df-accent-crimson: #e11d48;
+  --df-accent-crimson-soft: rgba(225, 29, 72, 0.1);
+  --df-accent-gold: #d97706;
+  --df-accent-gold-soft: rgba(217, 119, 6, 0.12);
+  --df-accent-blue: #2563eb;
+
+  --df-text-primary: #0d1226;
+  --df-text-secondary: #3f4b6e;
+  --df-text-muted: #69779e;
+  --df-text-inverse: #ffffff;
+
+  --df-status-pass: #059669;
+  --df-sev-critical: #e11d48;
+  --df-sev-high: #ea580c;
+  --df-sev-medium: #d97706;
+  --df-sev-low: #0284c7;
+
+  --df-shadow-card: 0 4px 18px rgba(13, 18, 38, 0.07);
+  --df-shadow-modal: 0 24px 54px rgba(13, 18, 38, 0.18), 0 0 0 1px #bcc7e5;
+  --df-glow-cyan: 0 4px 18px rgba(2, 132, 199, 0.18);
+  --df-glow-violet: 0 4px 20px rgba(109, 40, 217, 0.2);
+  --df-glow-crimson: 0 4px 18px rgba(225, 29, 72, 0.18);
+  --df-glow-gold: 0 4px 18px rgba(217, 119, 6, 0.18);
+  --df-glow-pass: 0 4px 18px rgba(5, 150, 105, 0.18);
+
+  --df-bg-base: var(--df-bg-canvas);
+  --df-border: var(--df-border-subtle);
+  --df-accent: var(--df-accent-cyan);
+  --df-danger: var(--df-sev-critical);
+  --df-warning: var(--df-sev-medium);
+  --df-success: var(--df-status-pass);
+  --df-info: var(--df-sev-low);
+  --df-font-mono: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, monospace;
+}

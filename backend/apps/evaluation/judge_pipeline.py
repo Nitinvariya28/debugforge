@@ -28,6 +28,7 @@ from apps.llm.prompts import render_prompt
 from apps.progression.models import LevelProgress, ProgressState
 from apps.progression.services import apply_evaluation_progression
 from apps.projectbank.models import ReferenceFinding
+from apps.vectorstore.services import record_and_check_report_similarity
 
 
 class JudgeAdapter(Protocol):
@@ -430,4 +431,5 @@ def evaluate_submission(
         passed=evaluation.passed,
         now_utc=now,
     )
+    record_and_check_report_similarity(attempt=attempt, submission=submission)
     return evaluation

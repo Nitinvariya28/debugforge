@@ -15,6 +15,7 @@ from apps.catalog.models import Track
 from apps.common.exceptions import ApiDomainError
 from apps.common.permissions import IsAdminRole
 from apps.projectbank.models import FindingOwnerType, LargeProject, ProjectStatus, ReferenceFinding
+from apps.vectorstore.outbox import enqueue_project_chunks
 
 
 class AdminLargeProjectSerializer(serializers.ModelSerializer):
@@ -173,13 +174,14 @@ class AdminProjectPublishView(APIView):
                 op=OutboxOp.UPSERT,
                 payload_json={"finding_key": rf.finding_key, "project_code": project.code},
             )
+        chunks_queued = enqueue_project_chunks(project)
 
         AuditLog.objects.create(
             actor=request.user,
             action="PUBLISH_PROJECT",
             target_type="LargeProject",
             target_id=str(project.pk),
-            after_json={"status": project.status, "findings_count": len(findings)},
+            after_json={"status": project.status, "findings_count": len(findings), "chunks_queued": chunks_queued},
         )
         return Response(
             {
@@ -187,5 +189,6 @@ class AdminProjectPublishView(APIView):
                 "version": project.version,
                 "status": project.status,
                 "findings_count": len(findings),
+                "chunks_queued": chunks_queued,
             }
         )

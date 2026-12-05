@@ -20,6 +20,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.models import TimeAccommodation
+from apps.adminops.models import FlagStatus, FlagType, IntegrityFlag
 from apps.attempts.models import (
     Attempt,
     AttemptCaseKind,
@@ -516,12 +517,32 @@ class AttemptDownloadView(APIView):
             attempt.save(update_fields=["first_download_at"])
 
         ip_raw = request.META.get("REMOTE_ADDR", "")
+        ip_hash = hashlib.sha256(ip_raw.encode("utf-8")).hexdigest() if ip_raw else ""
         DownloadEvent.objects.create(
             attempt=attempt,
             user=request.user,
             watermark_hash=watermark_hash,
-            ip_hash=hashlib.sha256(ip_raw.encode("utf-8")).hexdigest() if ip_raw else "",
+            ip_hash=ip_hash,
         )
+
+        attempt_downloads = DownloadEvent.objects.filter(attempt=attempt)
+        distinct_ips = {
+            h for h in attempt_downloads.values_list("ip_hash", flat=True) if h
+        }
+        total_downloads = attempt_downloads.count()
+        if len(distinct_ips) >= 2 or total_downloads >= 4:
+            IntegrityFlag.objects.update_or_create(
+                attempt=attempt,
+                flag_type=FlagType.DOWNLOAD_ANOMALY,
+                status=FlagStatus.OPEN,
+                defaults={
+                    "user": request.user,
+                    "details_json": {
+                        "distinct_ip_hashes": len(distinct_ips),
+                        "total_downloads": total_downloads,
+                    },
+                },
+            )
 
         filename = f"{proj.code}_v{proj.version}_L{brief.level_number}_attempt.zip"
         resp = HttpResponse(zip_bytes, content_type="application/zip")

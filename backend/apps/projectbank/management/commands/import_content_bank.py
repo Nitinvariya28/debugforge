@@ -20,6 +20,7 @@ from apps.projectbank.models import (
     ProjectBrief,
     ReferenceFinding,
 )
+from apps.vectorstore.outbox import enqueue_project_chunks
 
 
 def _build_problem_zip(problem_dir: Path, zip_dest: Path) -> tuple[str, dict[str, dict]]:
@@ -157,6 +158,7 @@ class Command(BaseCommand):
                         },
                     },
                 )
+            enqueue_project_chunks(project)
 
         self._refresh_track_eligibility_counts()
 

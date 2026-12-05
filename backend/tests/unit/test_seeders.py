@@ -42,10 +42,12 @@ def test_seeders_run_cleanly_and_are_idempotent(tmp_path, settings):
         Evaluation.objects.count(),
         Dispute.objects.count(),
         IntegrityFlag.objects.count(),
-        VectorOutbox.objects.count(),
+        VectorOutbox.objects.filter(collection="reference_findings").count(),
     )
 
     assert first_counts == (25, 306, 4, 12, 5, 4, 4, 13, 100, 4, 4, 6, 5, 1, 1, 100)
+    chunk_count_first = VectorOutbox.objects.filter(collection="project_chunks").count()
+    assert chunk_count_first >= 100
 
     # Second invocation must not duplicate any rows
     call_command("seed_curriculum")
@@ -68,10 +70,11 @@ def test_seeders_run_cleanly_and_are_idempotent(tmp_path, settings):
         Evaluation.objects.count(),
         Dispute.objects.count(),
         IntegrityFlag.objects.count(),
-        VectorOutbox.objects.count(),
+        VectorOutbox.objects.filter(collection="reference_findings").count(),
     )
 
     assert second_counts == first_counts
+    assert VectorOutbox.objects.filter(collection="project_chunks").count() == chunk_count_first
 
     for proj in LargeProject.objects.all():
         zip_path = tmp_path / proj.storage_key

@@ -15,6 +15,7 @@ from apps.llm.gateway import LlmGateway, get_llm_gateway
 from apps.llm.prompts import render_prompt
 from apps.llmcases.models import LlmCase, LlmCaseStatus, ServedCase
 from apps.projectbank.models import FindingOwnerType, LargeProject, ReferenceFinding
+from apps.vectorstore.services import is_semantically_duplicate_case
 
 
 def _evidence_lines_valid(case: GeneratedCase) -> bool:
@@ -156,7 +157,9 @@ def acquire_case_for_attempt(
                 candidate: GeneratedCase = gen_res.parsed  # type: ignore[assignment]
                 if not _evidence_lines_valid(candidate):
                     continue
-                if _is_duplicate_fingerprint(user, track, level, candidate):
+                if _is_duplicate_fingerprint(user, track, level, candidate) or is_semantically_duplicate_case(
+                    user=user, track=track, level=level, candidate=candidate, gateway=gw
+                ):
                     avoid_fps.append(candidate.fingerprint.model_dump())
                     continue
 

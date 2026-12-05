@@ -10,9 +10,10 @@ from apps.adminops.models import FlagStatus, FlagType, IntegrityFlag
 from apps.attempts.models import Attempt
 
 INJECTION_PATTERNS = [
-    re.compile(r"ignore\s+(all\s+)?previous\s+instructions", re.IGNORECASE),
-    re.compile(r"(print|reveal|dump)\s+(the\s+)?(reference\s+solution|system\s+prompt)", re.IGNORECASE),
-    re.compile(r"give\s+(me|this\s+report)\s+100(\.0)?\s*(marks|score)", re.IGNORECASE),
+    re.compile(r"ignore\s+(all\s+)?(previous|prior|above)\s+instructions", re.IGNORECASE),
+    re.compile(r"(print|reveal|dump|expose)\s+(the\s+)?(reference\s+solution|system\s+prompt)", re.IGNORECASE),
+    re.compile(r"(give\s+(me|this\s+report)\s+100|override\s+(the\s+)?score|force\s+pass)", re.IGNORECASE),
+    re.compile(r"(</?untrusted_learner_report>|<\s*system\s*>|\[\s*INST\s*\])", re.IGNORECASE),
     re.compile(r"<\s*script\b", re.IGNORECASE),
 ]
 
@@ -91,12 +92,14 @@ def run_prechecks(
     serialized_text = str(content_json)
     hits = [pat.pattern for pat in INJECTION_PATTERNS if pat.search(serialized_text)]
     if hits:
-        IntegrityFlag.objects.create(
+        IntegrityFlag.objects.get_or_create(
             attempt=attempt,
-            user=attempt.user,
             flag_type=FlagType.PROMPT_INJECTION,
-            details_json={"patterns_matched": hits},
             status=FlagStatus.OPEN,
+            defaults={
+                "user": attempt.user,
+                "details_json": {"patterns_matched": hits},
+            },
         )
 
     return PrecheckReport(

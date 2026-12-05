@@ -44,6 +44,7 @@ INSTALLED_APPS = [
     "apps.evaluation",
     "apps.analytics",
     "apps.adminops",
+    "apps.vectorstore",
 ]
 
 MIDDLEWARE = [
@@ -206,3 +207,9 @@ HF_EMBEDDING_MODEL = os.environ.get("HF_EMBEDDING_MODEL", "BAAI/bge-base-en-v1.5
 
 EMBEDDING_DIMENSION = int(os.environ.get("EMBEDDING_DIMENSION", "768"))
 LLM_TIMEOUT_SECONDS = int(os.environ.get("LLM_TIMEOUT_SECONDS", "45"))
+
+# Qdrant Cloud / Local REST API (zero extra packages; graceful fallback when down/unset)
+QDRANT_URL = os.environ.get("QDRANT_URL", "")
+QDRANT_API_KEY = os.environ.get("QDRANT_API_KEY", "")
+QDRANT_COLLECTION_PREFIX = os.environ.get("QDRANT_COLLECTION_PREFIX", "debugforge")
+QDRANT_TIMEOUT_SECONDS = int(os.environ.get("QDRANT_TIMEOUT_SECONDS", "5"))

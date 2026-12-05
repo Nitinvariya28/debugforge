@@ -14,6 +14,7 @@ from django.conf import settings
 from rest_framework import status
 
 from apps.common.exceptions import ApiDomainError
+from apps.common.storage import get_storage_backend
 
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 ALLOWED_EXTENSIONS = {".md", ".txt", ".docx", ".pdf"}
@@ -164,9 +165,8 @@ def store_and_parse_upload(attempt_id: str, uploaded_file) -> dict[str, Any]:
 
     parsed_json, warnings = _parse_markdown_report(text)
     rel_key = f"uploads/attempts/{attempt_id}/{uuid.uuid4().hex}{ext}"
-    dest = Path(settings.LOCAL_STORAGE_ROOT) / rel_key
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    dest.write_bytes(raw_bytes)
+    content_type = getattr(uploaded_file, "content_type", None) or "application/octet-stream"
+    get_storage_backend().put_bytes(rel_key, raw_bytes, content_type=content_type)
 
     return {
         "upload_key": rel_key,

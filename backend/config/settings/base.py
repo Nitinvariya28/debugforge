@@ -213,3 +213,15 @@ QDRANT_URL = os.environ.get("QDRANT_URL", "")
 QDRANT_API_KEY = os.environ.get("QDRANT_API_KEY", "")
 QDRANT_COLLECTION_PREFIX = os.environ.get("QDRANT_COLLECTION_PREFIX", "debugforge")
 QDRANT_TIMEOUT_SECONDS = int(os.environ.get("QDRANT_TIMEOUT_SECONDS", "5"))
+
+# Object / File Storage (local default; zero-dependency S3 / Cloudflare R2 / MinIO HTTP REST)
+S3_ENDPOINT_URL = os.environ.get("S3_ENDPOINT_URL") or os.environ.get("R2_ENDPOINT_URL", "")
+S3_ACCESS_KEY_ID = os.environ.get("S3_ACCESS_KEY_ID") or os.environ.get("R2_ACCESS_KEY_ID", "")
+S3_SECRET_ACCESS_KEY = (
+    os.environ.get("S3_SECRET_ACCESS_KEY") or os.environ.get("R2_SECRET_ACCESS_KEY", "")
+)
+S3_BUCKET_NAME = (
+    os.environ.get("S3_BUCKET_NAME") or os.environ.get("R2_BUCKET_NAME", "debugforge-assets")
+)
+S3_REGION = os.environ.get("S3_REGION", "us-east-1")
+STORAGE_TIMEOUT_SECONDS = int(os.environ.get("STORAGE_TIMEOUT_SECONDS", "15"))

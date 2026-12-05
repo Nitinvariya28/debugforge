@@ -8,6 +8,7 @@ from apps.projectbank.admin_views import (
     AdminProjectFindingsView,
     AdminProjectPublishView,
     AdminProjectViewSet,
+    AdminProjectZipUploadView,
 )
 
 router = DefaultRouter(trailing_slash=False)
@@ -15,6 +16,11 @@ router.register("admin/projects", AdminProjectViewSet, basename="admin-projects"
 
 urlpatterns = [
     *router.urls,
+    path(
+        "admin/projects/<int:project_id>/upload-zip",
+        AdminProjectZipUploadView.as_view(),
+        name="admin-project-upload-zip",
+    ),
     path(
         "admin/projects/<int:project_id>/findings",
         AdminProjectFindingsView.as_view(),

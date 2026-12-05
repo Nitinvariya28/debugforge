@@ -7,6 +7,7 @@ from django.shortcuts import get_object_or_404
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers, status, viewsets
+from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -14,7 +15,9 @@ from apps.adminops.models import AuditLog, OutboxOp, VectorOutbox
 from apps.catalog.models import Track
 from apps.common.exceptions import ApiDomainError
 from apps.common.permissions import IsAdminRole
+from apps.common.storage import get_storage_backend
 from apps.projectbank.models import FindingOwnerType, LargeProject, ProjectStatus, ReferenceFinding
+from apps.projectbank.zip_validator import validate_and_package_project_zip
 from apps.vectorstore.outbox import enqueue_project_chunks
 
 
@@ -189,6 +192,60 @@ class AdminProjectPublishView(APIView):
                 "version": project.version,
                 "status": project.status,
                 "findings_count": len(findings),
+                "chunks_queued": chunks_queued,
+            }
+        )
+
+
+class AdminProjectZipUploadView(APIView):
+    permission_classes = [IsAdminRole]
+    parser_classes = [MultiPartParser]
+
+    @extend_schema(request=OpenApiTypes.BINARY, responses={200: OpenApiTypes.OBJECT})
+    @transaction.atomic
+    def post(self, request, project_id: int):
+        project = get_object_or_404(LargeProject, pk=project_id)
+        uploaded_file = request.FILES.get("file")
+        if uploaded_file is None:
+            raise ApiDomainError(
+                code="VALIDATION_ERROR",
+                message="Multipart field `file` is required.",
+                status_code=status.HTTP_400_BAD_REQUEST,
+            )
+
+        raw_bytes = uploaded_file.read()
+        clean_zip, checksum, manifest = validate_and_package_project_zip(raw_bytes)
+        storage_key = f"projects/{project.code}/v{project.version}/source.zip"
+        get_storage_backend().put_bytes(storage_key, clean_zip, content_type="application/zip")
+
+        prev = {"storage_key": project.storage_key, "checksum": project.checksum}
+        project.storage_key = storage_key
+        project.checksum = checksum
+        project.manifest_json = manifest
+        project.save(update_fields=["storage_key", "checksum", "manifest_json"])
+        chunks_queued = enqueue_project_chunks(project)
+
+        AuditLog.objects.create(
+            actor=request.user,
+            action="UPLOAD_PROJECT_ZIP",
+            target_type="LargeProject",
+            target_id=str(project.pk),
+            before_json=prev,
+            after_json={
+                "storage_key": storage_key,
+                "checksum": checksum,
+                "files_count": len(manifest),
+                "chunks_queued": chunks_queued,
+            },
+        )
+        return Response(
+            {
+                "project_id": project.id,
+                "code": project.code,
+                "version": project.version,
+                "storage_key": storage_key,
+                "checksum": checksum,
+                "files_count": len(manifest),
                 "chunks_queued": chunks_queued,
             }
         )

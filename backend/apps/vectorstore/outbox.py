@@ -2,17 +2,18 @@
 
 from __future__ import annotations
 
+import io
 from pathlib import Path
 from typing import Any
 import zipfile
 
-from django.conf import settings
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
 from apps.adminops.models import OutboxOp, OutboxStatus, VectorOutbox
 from apps.attempts.models import Submission
+from apps.common.storage import StorageError, get_storage_backend
 from apps.llm.exceptions import LlmInvocationError
 from apps.llm.gateway import LlmGateway, get_llm_gateway
 from apps.llmcases.models import LlmCase, LlmCaseStatus
@@ -123,12 +124,13 @@ def build_outbox_document(entry: VectorOutbox) -> tuple[str, dict[str, Any]]:
 
 def enqueue_project_chunks(project: LargeProject, chunk_lines: int = 60) -> int:
     """Split problem ZIP text files into ~60-line VectorOutbox entries for Qdrant indexing."""
-    zip_path = Path(settings.LOCAL_STORAGE_ROOT) / project.storage_key
-    if not zip_path.exists():
+    try:
+        zip_bytes = get_storage_backend().get_bytes(project.storage_key)
+    except StorageError:
         return 0
 
     queued = 0
-    with zipfile.ZipFile(zip_path, "r") as zf:
+    with zipfile.ZipFile(io.BytesIO(zip_bytes), "r") as zf:
         for info in zf.infolist():
             if info.is_dir():
                 continue

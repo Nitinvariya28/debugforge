@@ -5,15 +5,14 @@ from __future__ import annotations
 import hashlib
 import io
 import json
-from pathlib import Path
 import zipfile
 
-from django.conf import settings
 from django.utils import timezone
 from rest_framework import status
 
 from apps.attempts.models import Attempt
 from apps.common.exceptions import ApiDomainError
+from apps.common.storage import StorageError, get_storage_backend
 from apps.projectbank.models import LargeProject, ProjectBrief
 
 
@@ -23,16 +22,17 @@ def build_attempt_zip_bytes(
     brief: ProjectBrief,
 ) -> tuple[bytes, str]:
     """Build an in-memory watermarked ZIP combining base source.zip, brief, template, and MANIFEST.json."""
-    base_zip_path = Path(settings.LOCAL_STORAGE_ROOT) / project.storage_key
-    if not base_zip_path.exists():
+    try:
+        base_zip_bytes = get_storage_backend().get_bytes(project.storage_key)
+    except StorageError as exc:
         raise ApiDomainError(
             code="PROJECT_ARCHIVE_MISSING",
             message="Base project package is not available on storage.",
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-        )
+        ) from exc
 
     out_buf = io.BytesIO()
-    with zipfile.ZipFile(base_zip_path, "r") as src_zip, zipfile.ZipFile(
+    with zipfile.ZipFile(io.BytesIO(base_zip_bytes), "r") as src_zip, zipfile.ZipFile(
         out_buf, "w", compression=zipfile.ZIP_DEFLATED
     ) as dst_zip:
         for info in src_zip.infolist():

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 import hashlib
+import io
 import json
 from pathlib import Path
 import zipfile
@@ -14,6 +15,7 @@ from django.db import transaction
 
 from apps.adminops.models import OutboxOp, VectorOutbox
 from apps.catalog.models import Track
+from apps.common.storage import get_storage_backend
 from apps.projectbank.models import (
     FindingOwnerType,
     LargeProject,
@@ -23,11 +25,11 @@ from apps.projectbank.models import (
 from apps.vectorstore.outbox import enqueue_project_chunks
 
 
-def _build_problem_zip(problem_dir: Path, zip_dest: Path) -> tuple[str, dict[str, dict]]:
-    """Package only learner-visible problem/ files into an immutable source.zip."""
-    zip_dest.parent.mkdir(parents=True, exist_ok=True)
+def _build_problem_zip_bytes(problem_dir: Path) -> tuple[bytes, str, dict[str, dict]]:
+    """Package only learner-visible problem/ files into an immutable source.zip buffer."""
+    buf = io.BytesIO()
     manifest: dict[str, dict] = {}
-    with zipfile.ZipFile(zip_dest, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as archive:
         for file_path in sorted(p for p in problem_dir.rglob("*") if p.is_file()):
             rel_posix = file_path.relative_to(problem_dir).as_posix()
             if "__pycache__" in rel_posix or rel_posix.endswith(".pyc"):
@@ -39,8 +41,9 @@ def _build_problem_zip(problem_dir: Path, zip_dest: Path) -> tuple[str, dict[str
                 "lines": max(1, line_count),
                 "sha256": hashlib.sha256(raw_bytes).hexdigest(),
             }
-    zip_sha = hashlib.sha256(zip_dest.read_bytes()).hexdigest()
-    return zip_sha, manifest
+    zip_bytes = buf.getvalue()
+    zip_sha = hashlib.sha256(zip_bytes).hexdigest()
+    return zip_bytes, zip_sha, manifest
 
 
 class Command(BaseCommand):
@@ -83,8 +86,8 @@ class Command(BaseCommand):
             code = meta["code"]
             version = int(meta["version"])
             storage_key = f"projects/{code}/v{version}/source.zip"
-            zip_dest = Path(settings.LOCAL_STORAGE_ROOT) / storage_key
-            checksum, manifest = _build_problem_zip(problem_dir, zip_dest)
+            zip_bytes, checksum, manifest = _build_problem_zip_bytes(problem_dir)
+            get_storage_backend().put_bytes(storage_key, zip_bytes, content_type="application/zip")
 
             project, _ = LargeProject.objects.update_or_create(
                 code=code,

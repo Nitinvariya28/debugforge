@@ -79,6 +79,11 @@ export function AttemptWorkspacePage() {
         navigate(`/attempts/${id}/result`, { replace: true });
         return;
       }
+      if (data.status === "EVAL_ERROR") {
+        setSubmitError(
+          "Previous evaluation did not complete due to an upstream timeout. Your saved draft is intact — click Submit Report below to re-run evaluation."
+        );
+      }
       setAttempt(data);
       setServerOffsetMs(computeServerOffsetMs(data.server_now));
       if (!preserveEdits) {
@@ -452,6 +457,16 @@ export function AttemptWorkspacePage() {
             mobilePane === "EVIDENCE" ? "flex flex-col" : "hidden lg:flex lg:flex-col"
           }`}
         >
+          {attempt.project_brief && (
+            <div className="flex items-center justify-between border-b border-borderDefault bg-surface px-3 py-2 lg:hidden">
+              <span className="font-mono text-[11px] text-txt-secondary">
+                {attempt.project_brief.manifest_paths.length} repo files
+              </span>
+              <Button size="sm" variant="secondary" onClick={handleDownloadZip}>
+                <Download className="h-3.5 w-3.5" /> ZIP
+              </Button>
+            </div>
+          )}
           <EvidenceViewer
             files={evidenceFiles}
             selectedPath={selectedPath}
@@ -467,6 +482,8 @@ export function AttemptWorkspacePage() {
         >
           <ReportForm
             attemptId={attempt.id}
+            trackSlug={attempt.track}
+            levelNumber={attempt.level_number}
             caseKind={attempt.case_kind}
             value={report}
             onChange={(next) => {

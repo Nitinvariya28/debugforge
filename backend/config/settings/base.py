@@ -188,8 +188,8 @@ GEMINI_BASE_URL = os.environ.get(
 )
 GEMINI_GENERATOR_MODEL = os.environ.get("GEMINI_GENERATOR_MODEL", "gemini-3.5-flash-lite")
 GEMINI_HINT_MODEL = os.environ.get("GEMINI_HINT_MODEL", "gemini-3.5-flash-lite")
-GEMINI_VALIDATOR_MODEL = os.environ.get("GEMINI_VALIDATOR_MODEL", "gemini-3.8-flash")
-GEMINI_JUDGE_MODEL = os.environ.get("GEMINI_JUDGE_MODEL", "gemini-3.8-flash")
+GEMINI_VALIDATOR_MODEL = os.environ.get("GEMINI_VALIDATOR_MODEL", "gemini-3.5-flash-lite")
+GEMINI_JUDGE_MODEL = os.environ.get("GEMINI_JUDGE_MODEL", "gemini-3.5-flash")
 GEMINI_EMBEDDING_MODEL = os.environ.get("GEMINI_EMBEDDING_MODEL", "gemini-embedding-001")
 
 # Optional secondary provider: Hugging Face Router / Inference Providers HTTP API
@@ -206,7 +206,7 @@ HF_HINT_MODEL = os.environ.get("HF_HINT_MODEL", "Qwen/Qwen2.5-Coder-7B-Instruct"
 HF_EMBEDDING_MODEL = os.environ.get("HF_EMBEDDING_MODEL", "BAAI/bge-base-en-v1.5")
 
 EMBEDDING_DIMENSION = int(os.environ.get("EMBEDDING_DIMENSION", "768"))
-LLM_TIMEOUT_SECONDS = int(os.environ.get("LLM_TIMEOUT_SECONDS", "45"))
+LLM_TIMEOUT_SECONDS = int(os.environ.get("LLM_TIMEOUT_SECONDS", "18"))
 
 # Qdrant Cloud / Local REST API (zero extra packages; graceful fallback when down/unset)
 QDRANT_URL = os.environ.get("QDRANT_URL", "")

@@ -9,6 +9,7 @@ import { computePlayerRank } from "@/lib/rankSystem";
 import { AttemptResultPage } from "@/features/results/AttemptResultPage";
 import { LoginPage } from "@/features/auth/AuthPages";
 import { LandingPage } from "@/features/landing/LandingPage";
+import { buildReportMarkdownTemplate } from "@/features/attempts/ReportForm";
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -250,5 +251,14 @@ describe("DebugForge Frontend Unit & Component Suite", () => {
 
     await user.click(screen.getByRole("button", { name: /Fire Evaluation/i }));
     expect(await screen.findByText(/MISSION CLEARED/i)).toBeInTheDocument();
+
+    const tpl = buildReportMarkdownTemplate("css", 1, false);
+    expect(tpl).toContain("## Case Summary");
+    expect(tpl).toContain("### Finding 1:");
+    expect(tpl).toContain("- **Location:**");
+    expect(tpl).not.toContain("## Finding Chains");
+
+    const masterTpl = buildReportMarkdownTemplate("cs-09", 15, true);
+    expect(masterTpl).toContain("## Finding Chains");
   });
 });

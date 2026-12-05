@@ -101,6 +101,9 @@ class _BaseHttpGateway:
     def model_for_purpose(self, purpose: str) -> str:
         raise NotImplementedError
 
+    def fallback_model_for_purpose(self, purpose: str) -> str:
+        return self.model_for_purpose(purpose)
+
     def _chat_once(
         self,
         *,
@@ -147,13 +150,18 @@ class _BaseHttpGateway:
         last_exc: Exception | None = None
 
         for attempt_idx in range(max_retries + 1):
+            active_model = (
+                self.fallback_model_for_purpose(purpose)
+                if attempt_idx > 0
+                else model
+            )
             t0 = time.monotonic()
             tok_in = 0
             tok_out = 0
             call_status = LlmCallStatus.SUCCESS
             try:
                 raw_text, tok_in, tok_out = self._chat_once(
-                    model=model,
+                    model=active_model,
                     system_instruction=system_instruction,
                     user_prompt=enriched_prompt,
                     max_tokens=max_tokens,
@@ -170,7 +178,7 @@ class _BaseHttpGateway:
                         raw_output=raw_text[:4000],
                     )
                     repaired_text, r_in, r_out = self._chat_once(
-                        model=model,
+                        model=active_model,
                         system_instruction="Output ONLY valid JSON conforming strictly to the schema.",
                         user_prompt=repair_prompt,
                         max_tokens=max_tokens,
@@ -184,7 +192,7 @@ class _BaseHttpGateway:
                 LlmCallLog.objects.create(
                     attempt=attempt,
                     purpose=purpose,
-                    model=model,
+                    model=active_model,
                     prompt_version=prompt_version,
                     tokens_in=tok_in,
                     tokens_out=tok_out,
@@ -194,7 +202,7 @@ class _BaseHttpGateway:
                 )
                 return GatewayResult(
                     parsed=parsed,
-                    model=model,
+                    model=active_model,
                     tokens_in=tok_in,
                     tokens_out=tok_out,
                     latency_ms=latency_ms,
@@ -206,7 +214,7 @@ class _BaseHttpGateway:
                 LlmCallLog.objects.create(
                     attempt=attempt,
                     purpose=purpose,
-                    model=model,
+                    model=active_model,
                     prompt_version=prompt_version,
                     tokens_in=tok_in,
                     tokens_out=tok_out,
@@ -248,6 +256,9 @@ class GeminiRestGateway(_BaseHttpGateway):
             "REPAIR": settings.GEMINI_GENERATOR_MODEL,
         }
         return mapping.get(purpose.upper(), settings.GEMINI_JUDGE_MODEL)
+
+    def fallback_model_for_purpose(self, purpose: str) -> str:
+        return settings.GEMINI_GENERATOR_MODEL or "gemini-3.5-flash-lite"
 
     def _headers(self) -> dict[str, str]:
         if not self.api_key:

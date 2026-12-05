@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  FileDown,
   FileUp,
   GitBranch,
   Plus,
@@ -53,6 +54,8 @@ export function countReportWords(content: ReportContentJson): number {
 
 interface ReportFormProps {
   attemptId: string;
+  trackSlug?: string;
+  levelNumber?: number;
   caseKind: "LLM_CASE" | "PROJECT_BANK" | "MASTER_PROJECT";
   value: ReportContentJson;
   onChange: (next: ReportContentJson) => void;
@@ -70,8 +73,47 @@ interface ReportFormProps {
   submitError: string | null;
 }
 
+export function buildReportMarkdownTemplate(
+  trackSlug: string,
+  levelNumber: number,
+  isMaster: boolean
+): string {
+  const chainsSection = isMaster
+    ? `\n## Finding Chains\n### Chain 1: Cross-Module Root Cause Chain\n- **Root Cause:** Explain how multiple findings combine across files.\n- **System Impact:** Describe the cascading failure mode.\n`
+    : "";
+
+  return `# DebugForge Incident Report — ${trackSlug.toUpperCase()} Level ${levelNumber}
+<!-- Fill this template and upload it via "Upload" in the Report Deck. Concise ~80-150 word answers on focused levels are fully accepted! Keep headings and labels intact. -->
+
+## Case Summary
+Summarize the failing behavior and overall root cause in 1-3 crisp sentences.
+
+### Finding 1: Short descriptive defect title
+- **Status:** Confirmed
+- **Severity:** High
+- **Location:** file_path.ext:line_number
+- **Root Cause:** Explain why the cited code/config fails statically or at runtime.
+- **Expected vs Actual:** Expected behavior vs actual behavior observed in the snippet.
+- **Impact:** Functional, security, data, or performance risk if left unfixed.
+- **Proposed Correction:** Exact code, query, or CSS/config fix to resolve the bug.
+- **Prevention:** Regression test, linter rule, or invariant check to prevent recurrence.
+
+### Finding 2: Optional second finding (delete block if only one defect)
+- **Status:** Hypothesis
+- **Severity:** Medium
+- **Location:** file_path.ext:line_number
+- **Root Cause:** Technical explanation...
+- **Expected vs Actual:** Expected vs actual...
+- **Impact:** Consequence...
+- **Proposed Correction:** Fix...
+- **Prevention:** Guard...
+${chainsSection}`;
+}
+
 export function ReportForm({
   attemptId,
+  trackSlug = "track",
+  levelNumber = 1,
   caseKind,
   value,
   onChange,
@@ -205,7 +247,33 @@ export function ReportForm({
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              const md = buildReportMarkdownTemplate(
+                trackSlug,
+                levelNumber,
+                caseKind === "MASTER_PROJECT"
+              );
+              const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement("a");
+              a.href = url;
+              a.download = `debugforge-${trackSlug}-L${levelNumber}-template.md`;
+              document.body.appendChild(a);
+              a.click();
+              a.remove();
+              URL.revokeObjectURL(url);
+              pushToast("success", "Empty .md report template downloaded.");
+            }}
+            title="Download pre-formatted empty Markdown report template"
+          >
+            <FileDown className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Template</span>
+          </Button>
           <Button
             type="button"
             variant="secondary"
@@ -362,7 +430,7 @@ export function ReportForm({
                       onChange={(e) => updateFinding(idx, { title: e.target.value })}
                     />
 
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <div>
                         <label className="mb-1.5 block text-xs font-medium text-[var(--df-text-secondary)]">
                           Verification Status
@@ -399,15 +467,15 @@ export function ReportForm({
                         <option value="Medium">Medium</option>
                         <option value="Low">Low</option>
                       </Select>
-
-                      <Input
-                        label="File & Line Location"
-                        className="font-mono text-xs"
-                        placeholder="services/orders.py:84"
-                        value={finding.location}
-                        onChange={(e) => updateFinding(idx, { location: e.target.value })}
-                      />
                     </div>
+
+                    <Input
+                      label="File & Line Location"
+                      className="font-mono text-xs"
+                      placeholder="e.g. layout.css:14 (.page-wrapper) or services/orders.py:84"
+                      value={finding.location}
+                      onChange={(e) => updateFinding(idx, { location: e.target.value })}
+                    />
 
                     <Textarea
                       label="Root Cause"
@@ -499,12 +567,15 @@ export function ReportForm({
 
       {/* Footer Meter & Submit */}
       <div className="border-t border-[var(--df-border)] bg-[var(--df-bg-base)] px-4 py-3">
-        <div className="mb-2 flex items-center justify-between text-xs">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs">
           <span className={overWordCap ? "font-semibold text-[var(--df-danger)]" : "text-[var(--df-text-muted)]"}>
-            Word cap:{" "}
+            Words:{" "}
             <strong className="font-mono tabular-nums">
-              {wordCount} / {limits.max_words}
+              {wordCount} / {limits.max_words} max
             </strong>
+            <span className="ml-1.5 text-[11px] opacity-80">
+              (concise ~100w accepted)
+            </span>
           </span>
           {uploadKey && (
             <span className="inline-flex items-center gap-1 text-[var(--df-success)]">
@@ -549,6 +620,32 @@ export function ReportForm({
         onClose={() => setUploadOpen(false)}
         title="Upload Report Document"
       >
+        <div className="mb-4 flex items-center justify-between gap-2 rounded-sm border border-borderDefault bg-codeBg px-3 py-2.5 text-xs">
+          <span className="text-txt-secondary">Need the exact format? Download empty template first:</span>
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            onClick={() => {
+              const md = buildReportMarkdownTemplate(
+                trackSlug,
+                levelNumber,
+                caseKind === "MASTER_PROJECT"
+              );
+              const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement("a");
+              a.href = url;
+              a.download = `debugforge-${trackSlug}-L${levelNumber}-template.md`;
+              document.body.appendChild(a);
+              a.click();
+              a.remove();
+              URL.revokeObjectURL(url);
+            }}
+          >
+            <FileDown className="h-3.5 w-3.5" /> Template (.md)
+          </Button>
+        </div>
         <p className="mb-3 text-xs text-[var(--df-text-secondary)]">
           Upload a `.md`, `.txt`, `.docx`, or `.pdf` report. DebugForge parses headings and findings into the structured form so you can inspect everything before final submission.
         </p>

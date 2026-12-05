@@ -111,21 +111,22 @@ export function AnalyticsPage() {
         </h2>
         <div className="h-72 w-full">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={chartData} margin={{ left: 0, right: 12, bottom: 28 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#1D233D" />
+            <BarChart data={chartData} margin={{ left: 0, right: 12, bottom: 32 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--df-border-subtle)" />
               <XAxis
                 dataKey="category"
-                tick={{ fill: "#A2AED1", fontSize: 10 }}
+                tick={{ fill: "var(--df-text-secondary)", fontSize: 10 }}
                 angle={-22}
                 textAnchor="end"
               />
-              <YAxis domain={[0, 100]} tick={{ fill: "#69779E", fontSize: 11 }} />
+              <YAxis domain={[0, 100]} tick={{ fill: "var(--df-text-muted)", fontSize: 11 }} />
               <Tooltip
                 contentStyle={{
-                  backgroundColor: "#111424",
-                  border: "1px solid #8B5CF688",
+                  backgroundColor: "var(--df-bg-surface)",
+                  border: "1px solid var(--df-border-default)",
                   borderRadius: "6px",
                   fontSize: "12px",
+                  color: "var(--df-text-primary)",
                 }}
               />
               <Bar dataKey="masteryPct" fill="#8B5CF6" radius={[4, 4, 0, 0]} />

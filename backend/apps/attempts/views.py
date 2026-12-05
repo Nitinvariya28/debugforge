@@ -326,7 +326,7 @@ class AttemptDraftView(APIView):
     @transaction.atomic
     def put(self, request, attempt_id):
         attempt = _get_owned_attempt(request, attempt_id)
-        if attempt.status != AttemptStatus.ACTIVE:
+        if attempt.status not in (AttemptStatus.ACTIVE, AttemptStatus.EVAL_ERROR):
             raise ApiDomainError(
                 code="ATTEMPT_CLOSED",
                 message="Attempt is no longer open for editing.",
@@ -382,7 +382,7 @@ class AttemptSubmitView(APIView):
     @extend_schema(request=SubmitAttemptSerializer, responses={200: OpenApiTypes.OBJECT})
     def post(self, request, attempt_id):
         attempt = _get_owned_attempt(request, attempt_id)
-        if attempt.status != AttemptStatus.ACTIVE:
+        if attempt.status not in (AttemptStatus.ACTIVE, AttemptStatus.EVAL_ERROR):
             raise ApiDomainError(
                 code="ALREADY_SUBMITTED",
                 message="Attempt has already been submitted or closed.",
@@ -418,25 +418,28 @@ class AttemptSubmitView(APIView):
 
         with transaction.atomic():
             locked = Attempt.objects.select_for_update().get(pk=attempt.pk)
-            if locked.status != AttemptStatus.ACTIVE:
+            if locked.status not in (AttemptStatus.ACTIVE, AttemptStatus.EVAL_ERROR):
                 raise ApiDomainError(
                     code="ALREADY_SUBMITTED",
                     message="Attempt has already been submitted or closed.",
                     status_code=status.HTTP_409_CONFLICT,
                 )
-            sub = Submission.objects.create(
+            sub, _ = Submission.objects.update_or_create(
                 attempt=attempt,
-                source=serializer.validated_data["source"],
-                content_json=content,
-                upload_key=serializer.validated_data.get("upload_key"),
-                word_count=word_count,
-                submitted_at=now,
+                defaults={
+                    "source": serializer.validated_data["source"],
+                    "content_json": content,
+                    "upload_key": serializer.validated_data.get("upload_key"),
+                    "word_count": word_count,
+                    "submitted_at": now,
+                },
             )
             attempt.status = AttemptStatus.SUBMITTED
+            attempt.counted = True
             attempt.submitted_at = now
             attempt.submit_reason = reason
             attempt.active_lock_key = None
-            attempt.save(update_fields=["status", "submitted_at", "submit_reason", "active_lock_key"])
+            attempt.save(update_fields=["status", "counted", "submitted_at", "submit_reason", "active_lock_key"])
 
         try:
             evaluate_submission(attempt, sub)
@@ -467,7 +470,7 @@ class AttemptUploadView(APIView):
     @extend_schema(request=OpenApiTypes.BINARY, responses={200: OpenApiTypes.OBJECT})
     def post(self, request, attempt_id):
         attempt = _get_owned_attempt(request, attempt_id)
-        if attempt.status != AttemptStatus.ACTIVE:
+        if attempt.status not in (AttemptStatus.ACTIVE, AttemptStatus.EVAL_ERROR):
             raise ApiDomainError(
                 code="ATTEMPT_CLOSED",
                 message="Cannot upload to a closed attempt.",

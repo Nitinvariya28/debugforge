@@ -22,6 +22,28 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Skeleton } from "@/components/ui/Modal";
 
+const SHORT_CATEGORY_LABELS: Record<string, string> = {
+  logic_edge_cases: "Logic",
+  data_modeling: "Data Model",
+  api_contracts: "API Spec",
+  security_privacy: "Security",
+  architecture_modularity: "Arch",
+  ai_generated_risks: "AI Risks",
+  config_deployment: "Config/Ops",
+  concurrency_race: "Concurrency",
+  performance_scale: "Performance",
+  reliability_errors: "Reliability",
+  testing_observability: "Observability",
+};
+
+function formatRadarSubject(cat: string): string {
+  if (SHORT_CATEGORY_LABELS[cat]) return SHORT_CATEGORY_LABELS[cat];
+  return cat
+    .replace(/_/g, " ")
+    .replace(/\b\w/g, (c) => c.toUpperCase())
+    .slice(0, 11);
+}
+
 export function DashboardPage() {
   const [me, setMe] = useState<MeProfile | null>(null);
   const [progress, setProgress] = useState<ProgressResponse | null>(null);
@@ -55,7 +77,7 @@ export function DashboardPage() {
     return (
       <div className="space-y-6">
         <Skeleton className="h-52 w-full" />
-        <div className="grid gap-4 sm:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Skeleton className="h-28" />
           <Skeleton className="h-28" />
           <Skeleton className="h-28" />
@@ -72,8 +94,11 @@ export function DashboardPage() {
   const totalAvailableLevels = Math.max(1, tracks.reduce((acc, t) => acc + t.total_levels, 0));
   const campaignPct = Math.min(100, Math.round((passedTotal / totalAvailableLevels) * 100));
 
-  const radarData = Object.entries(analytics?.category_mastery || {}).map(([cat, val]) => ({
-    subject: cat.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()).slice(0, 14),
+  const radarEntries = Object.entries(analytics?.category_mastery || {});
+  const hasNonZeroRadar = radarEntries.some(([, val]) => val > 0);
+  const radarData = radarEntries.map(([cat, val]) => ({
+    subject: formatRadarSubject(cat),
+    fullLabel: cat.replace(/_/g, " "),
     score: Math.round(val * 100),
   }));
 
@@ -84,29 +109,25 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      {/* Top Launcher Grid: Cosmic Mission Hero Banner + My Track Collection */}
+      {/* Top Launcher Grid: Adaptive Cosmic Hero Banner + Track Collection */}
       <div className="grid gap-5 lg:grid-cols-12">
-        {/* Hero Active / Featured Mission Card (Nexus Frontier Concept) */}
         <motion.div
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          className="relative overflow-hidden rounded-lg border border-accent-violet/50 bg-gradient-to-br from-[#1a1238] via-[#10162d] to-[#0a1b2e] p-6 shadow-glowViolet lg:col-span-8"
+          className="hero-arena-banner relative overflow-hidden rounded-lg border border-accent-violet/45 p-5 sm:p-6 shadow-glowViolet lg:col-span-8"
         >
-          <div className="pointer-events-none absolute -right-12 -top-12 h-64 w-64 rounded-full bg-violet-500/20 blur-3xl" />
-          <div className="pointer-events-none absolute -bottom-16 left-20 h-48 w-48 rounded-full bg-cyan-400/15 blur-3xl" />
-
           <div className="relative flex flex-col justify-between gap-6 sm:flex-row sm:items-center h-full">
             <div className="space-y-3 max-w-md">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge tone={progress?.active_attempt ? "medium" : "cyan"}>
                   {progress?.active_attempt ? "NOW DEPLOYED" : "CAMPAIGN READY"}
                 </Badge>
-                <span className="font-mono text-xs text-accent-neon">
+                <span className="font-mono text-xs font-semibold text-accent-neon">
                   WELCOME BACK, {(me?.display_name || "HUNTER").toUpperCase()}
                 </span>
               </div>
 
-              <h1 className="font-display text-3xl font-bold uppercase tracking-wide text-white sm:text-4xl">
+              <h1 className="font-display text-2xl font-bold uppercase tracking-wide text-txt-primary sm:text-4xl">
                 {progress?.active_attempt
                   ? `${progress.active_attempt.track.toUpperCase()} · LEVEL ${progress.active_attempt.level_number}`
                   : featuredTrack
@@ -114,9 +135,9 @@ export function DashboardPage() {
                     : "DEBUGFORGE ARENA"}
               </h1>
 
-              <p className="text-xs leading-relaxed text-slate-300">
+              <p className="text-xs leading-relaxed text-txt-secondary sm:text-sm">
                 {progress?.active_attempt
-                  ? "Authoritative timer active. Re-enter the inspection terminal and lock in your root-cause findings."
+                  ? "Authoritative timer active. Re-enter the inspection terminal and submit your root-cause findings."
                   : "Enter the interactive hexagonal campaign map or jump directly into multi-file bug hunts."}
               </p>
 
@@ -142,14 +163,14 @@ export function DashboardPage() {
               </div>
             </div>
 
-            {/* Circular Mission Progress Ring */}
-            <div className="flex flex-col items-center justify-center rounded-lg border border-white/10 bg-black/35 px-6 py-4 backdrop-blur-md">
-              <span className="font-mono text-[10px] uppercase tracking-widest text-slate-300">
+            {/* Adaptive Circular Mastery Ring */}
+            <div className="flex flex-col items-center justify-center rounded-lg border border-borderDefault bg-surface/85 px-6 py-4 backdrop-blur-md shadow-card">
+              <span className="font-mono text-[10px] uppercase tracking-widest text-txt-muted">
                 {progress?.active_attempt ? "MISSION TIER" : "MASTERY"}
               </span>
               <div className="relative my-2 flex h-24 w-24 items-center justify-center">
                 <svg viewBox="0 0 80 80" className="h-24 w-24 -rotate-90">
-                  <circle cx="40" cy="40" r="34" fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="6" />
+                  <circle cx="40" cy="40" r="34" fill="none" stroke="var(--df-border-default)" strokeWidth="6" />
                   <motion.circle
                     cx="40"
                     cy="40"
@@ -166,22 +187,22 @@ export function DashboardPage() {
                   <defs>
                     <linearGradient id="dfHeroGrad" x1="0%" y1="0%" x2="100%" y2="100%">
                       <stop offset="0%" stopColor="#8B5CF6" />
-                      <stop offset="100%" stopColor="#00E5FF" />
+                      <stop offset="100%" stopColor="#22D3EE" />
                     </linearGradient>
                   </defs>
                 </svg>
-                <span className="absolute font-display text-2xl font-bold text-white tabular-nums">
+                <span className="absolute font-display text-2xl font-bold text-txt-primary tabular-nums">
                   {heroPct}%
                 </span>
               </div>
-              <span className="font-mono text-[11px] text-accent">
+              <span className="font-mono text-[11px] font-semibold text-accent">
                 {passedTotal} Missions Cleared
               </span>
             </div>
           </div>
         </motion.div>
 
-        {/* My Track Collection Sidebar Card */}
+        {/* My Track Collection */}
         <Card className="lg:col-span-4 flex flex-col justify-between space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="font-display text-sm font-bold uppercase tracking-wider text-txt-primary">
@@ -205,11 +226,11 @@ export function DashboardPage() {
                   <Link
                     key={t.slug}
                     to={`/tracks/${t.slug}`}
-                    className="block rounded-sm border border-borderSubtle bg-codeBg p-2.5 transition-colors hover:border-accent/60"
+                    className="block rounded-sm border border-borderSubtle bg-codeBg p-2.5 transition-colors hover:border-accent"
                   >
-                    <div className="flex items-center justify-between font-mono text-xs">
-                      <span className="font-bold text-txt-primary">{t.name}</span>
-                      <span className="text-accent">
+                    <div className="flex items-center justify-between gap-2 font-mono text-xs">
+                      <span className="truncate font-bold text-txt-primary">{t.name}</span>
+                      <span className="shrink-0 text-accent">
                         {t.passed_levels}/{t.total_levels}
                       </span>
                     </div>
@@ -224,16 +245,18 @@ export function DashboardPage() {
         </Card>
       </div>
 
-      {/* 4 Colorful Gaming Telemetry Quest Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {/* 4 Telemetry Quest Cards */}
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <Card interactive className="border-accent/40">
           <div className="flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-md border border-accent/40 bg-accent-soft text-accent">
-              <Zap className="h-5 w-5" />
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-accent/40 bg-accent-soft text-accent sm:h-10 sm:w-10">
+              <Zap className="h-4 w-4 sm:h-5 sm:w-5" />
             </span>
-            <div>
+            <div className="min-w-0">
               <span className="font-mono text-[10px] uppercase text-txt-muted">TOTAL XP</span>
-              <p className="font-display text-2xl font-bold tabular-nums text-txt-primary">{totalXp}</p>
+              <p className="font-display text-xl font-bold tabular-nums text-txt-primary sm:text-2xl">
+                {totalXp}
+              </p>
             </div>
           </div>
           <div className="mt-3 h-1 overflow-hidden rounded-full bg-codeBg">
@@ -243,77 +266,92 @@ export function DashboardPage() {
 
         <Card interactive className="border-accent-gold/40">
           <div className="flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-md border border-accent-gold/40 bg-accent-goldSoft text-accent-gold">
-              <Trophy className="h-5 w-5" />
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-accent-gold/40 bg-accent-goldSoft text-accent-gold sm:h-10 sm:w-10">
+              <Trophy className="h-4 w-4 sm:h-5 sm:w-5" />
             </span>
-            <div>
+            <div className="min-w-0">
               <span className="font-mono text-[10px] uppercase text-txt-muted">RANK TIER</span>
-              <p className="font-display text-2xl font-bold text-accent-gold">
+              <p className="truncate font-display text-xl font-bold text-accent-gold sm:text-2xl">
                 {rank.rankLetter}-RANK
               </p>
             </div>
           </div>
-          <p className="mt-2 font-mono text-[10px] text-txt-muted">
+          <p className="mt-2 truncate font-mono text-[10px] text-txt-muted">
             LVL {rank.level} · {rank.tier}
           </p>
         </Card>
 
         <Card interactive className="border-accent-crimson/40">
           <div className="flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-md border border-accent-crimson/40 bg-accent-crimsonSoft text-accent-crimson">
-              <Flame className="h-5 w-5" />
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-accent-crimson/40 bg-accent-crimsonSoft text-accent-crimson sm:h-10 sm:w-10">
+              <Flame className="h-4 w-4 sm:h-5 sm:w-5" />
             </span>
-            <div>
+            <div className="min-w-0">
               <span className="font-mono text-[10px] uppercase text-txt-muted">WIN STREAK</span>
-              <p className="font-display text-2xl font-bold tabular-nums text-txt-primary">
-                {me?.current_streak ?? 0} DAYS
+              <p className="font-display text-xl font-bold tabular-nums text-txt-primary sm:text-2xl">
+                {me?.current_streak ?? 0}D
               </p>
             </div>
           </div>
-          <p className="mt-2 font-mono text-[10px] text-txt-muted">
+          <p className="mt-2 truncate font-mono text-[10px] text-txt-muted">
             RECORD: {me?.longest_streak ?? 0} DAYS
           </p>
         </Card>
 
         <Card interactive className="border-status-pass/40">
           <div className="flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-md border border-status-pass/40 bg-emerald-500/12 text-status-pass">
-              <Shield className="h-5 w-5" />
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-status-pass/40 bg-emerald-500/12 text-status-pass sm:h-10 sm:w-10">
+              <Shield className="h-4 w-4 sm:h-5 sm:w-5" />
             </span>
-            <div>
+            <div className="min-w-0">
               <span className="font-mono text-[10px] uppercase text-txt-muted">TIME SHIELD</span>
-              <p className="font-display text-2xl font-bold tabular-nums text-txt-primary">
+              <p className="font-display text-xl font-bold tabular-nums text-txt-primary sm:text-2xl">
                 {me?.active_accommodation_multiplier || "1.00"}x
               </p>
             </div>
           </div>
-          <p className="mt-2 font-mono text-[10px] text-txt-muted">AUTHORITATIVE CLOCK</p>
+          <p className="mt-2 truncate font-mono text-[10px] text-txt-muted">AUTHORITATIVE CLOCK</p>
         </Card>
       </div>
 
       {/* Bottom Row: Skill Radar + Battle Log & Directives */}
       <div className="grid gap-6 lg:grid-cols-12">
         <Card className="lg:col-span-6">
-          <div className="mb-3 flex items-center justify-between">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-display text-base font-bold uppercase tracking-wide">
               Combat Skill Radar
             </h2>
-            <Link to="/analytics" className="font-mono text-xs text-accent hover:underline">
-              OPEN GRAPH →
-            </Link>
+            <div className="flex items-center gap-2">
+              {!hasNonZeroRadar && (
+                <Badge tone="neutral">BASELINE 0%</Badge>
+              )}
+              <Link to="/analytics" className="font-mono text-xs text-accent hover:underline">
+                OPEN GRAPH →
+              </Link>
+            </div>
           </div>
-          <div className="h-64 w-full">
+          <div className="h-72 w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <RadarChart data={radarData}>
-                <PolarGrid stroke="#2A3358" />
-                <PolarAngleAxis dataKey="subject" tick={{ fill: "#A2AED1", fontSize: 10 }} />
-                <Radar dataKey="score" stroke="#8B5CF6" strokeWidth={2} fill="#00E5FF" fillOpacity={0.22} />
+              <RadarChart data={radarData} outerRadius="64%" margin={{ top: 10, right: 24, bottom: 10, left: 24 }}>
+                <PolarGrid stroke="var(--df-border-default)" />
+                <PolarAngleAxis
+                  dataKey="subject"
+                  tick={{ fill: "var(--df-text-secondary)", fontSize: 10 }}
+                />
+                <Radar
+                  dataKey="score"
+                  stroke="#8B5CF6"
+                  strokeWidth={2}
+                  fill="#22D3EE"
+                  fillOpacity={0.28}
+                />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: "#111424",
-                    border: "1px solid #8B5CF688",
+                    backgroundColor: "var(--df-bg-surface)",
+                    border: "1px solid var(--df-border-default)",
                     borderRadius: "6px",
                     fontSize: "12px",
+                    color: "var(--df-text-primary)",
                   }}
                 />
               </RadarChart>
@@ -361,12 +399,15 @@ export function DashboardPage() {
                   <Link
                     key={att.id}
                     to={att.status === "EVALUATED" ? `/attempts/${att.id}/result` : `/attempts/${att.id}`}
-                    className="hud-chamfer-sm flex items-center justify-between border border-borderSubtle bg-codeBg px-3 py-2 text-xs hover:border-accent"
+                    className="hud-chamfer-sm flex items-center justify-between gap-2 border border-borderSubtle bg-codeBg px-3 py-2.5 text-xs hover:border-accent"
                   >
-                    <span className="font-mono font-bold text-txt-primary">
+                    <span className="min-w-0 truncate font-mono font-bold text-txt-primary">
                       {att.track.toUpperCase()} · L{att.level_number}
                     </span>
-                    <Badge tone={att.status === "EVALUATED" ? "pass" : att.status === "ACTIVE" ? "cyan" : "neutral"}>
+                    <Badge
+                      className="shrink-0"
+                      tone={att.status === "EVALUATED" ? "pass" : att.status === "ACTIVE" ? "cyan" : "neutral"}
+                    >
                       {att.status}
                     </Badge>
                   </Link>

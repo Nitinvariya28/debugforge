@@ -219,7 +219,7 @@ export function TracksPage() {
               <p className="text-center font-mono text-[11px] uppercase tracking-widest text-txt-muted">
                 TIER 1 // CORE LANGUAGES, DATABASES & FRONTEND
               </p>
-              <div className="flex flex-wrap items-center justify-center gap-4">
+              <div className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:items-center sm:justify-center sm:gap-4">
                 {tier1.map(renderSkillNode)}
               </div>
             </div>
@@ -236,7 +236,7 @@ export function TracksPage() {
               <p className="text-center font-mono text-[11px] uppercase tracking-widest text-accent-blue">
                 TIER 2 // ARCHITECTURAL FRAMEWORKS
               </p>
-              <div className="flex flex-wrap items-center justify-center gap-5">
+              <div className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:items-center sm:justify-center sm:gap-5">
                 {tier2.map(renderSkillNode)}
               </div>
             </div>
@@ -249,11 +249,11 @@ export function TracksPage() {
           )}
 
           {tier3.length > 0 && (
-            <div className="space-y-3 rounded-md border border-accent-violet/30 bg-accent-violetSoft/30 p-5">
+            <div className="space-y-3 rounded-md border border-accent-violet/30 bg-accent-violetSoft/30 p-4 sm:p-5">
               <p className="text-center font-mono text-[11px] uppercase tracking-widest text-accent-neon">
                 TIER 3 // COMBINED STACK RAIDS (CS-01 — CS-10)
               </p>
-              <div className="flex flex-wrap items-center justify-center gap-5">
+              <div className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:items-center sm:justify-center sm:gap-5">
                 {tier3.map(renderSkillNode)}
               </div>
             </div>

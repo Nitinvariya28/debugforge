@@ -157,13 +157,13 @@ export function LandingPage() {
       </header>
 
       {/* Hero: Monumental Typography + Playable Live Code Simulator */}
-      <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:py-16">
-        <div className="grid items-center gap-10 lg:grid-cols-12">
+      <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:py-16 overflow-x-hidden">
+        <div className="grid items-center gap-8 lg:gap-10 lg:grid-cols-12">
           <motion.div
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4 }}
-            className="space-y-6 lg:col-span-5"
+            className="min-w-0 space-y-6 lg:col-span-5"
           >
             <div className="inline-flex items-center gap-2 hud-chamfer-sm border border-accent-violet/50 bg-accent-violetSoft px-3 py-1.5 shadow-glowViolet">
               <Swords className="h-3.5 w-3.5 text-accent" />
@@ -219,7 +219,7 @@ export function LandingPage() {
             initial={{ opacity: 0, scale: 0.98 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.45, delay: 0.08 }}
-            className="lg:col-span-7"
+            className="min-w-0 lg:col-span-7"
           >
             <div className="hud-chamfer border border-accent-violet/55 bg-surface shadow-modal">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-borderDefault bg-primaryBg px-4 py-2.5">

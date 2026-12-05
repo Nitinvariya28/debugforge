@@ -65,9 +65,28 @@ def _extract_pdf_text(raw: bytes) -> str:
     return extracted
 
 
+def _normalize_status(val: str) -> str:
+    low = (val or "").strip().lower()
+    if "hypo" in low:
+        return "Hypothesis"
+    return "Confirmed"
+
+
+def _normalize_severity(val: str) -> str:
+    low = (val or "").strip().lower()
+    if "crit" in low:
+        return "Critical"
+    if "high" in low:
+        return "High"
+    if "low" in low:
+        return "Low"
+    return "Medium"
+
+
 def _parse_markdown_report(text: str) -> tuple[dict[str, Any], list[str]]:
     warnings: list[str] = []
-    if len(text.strip()) < 20:
+    cleaned = re.sub(r"<!--.*?-->", "", text, flags=re.DOTALL).strip()
+    if len(cleaned) < 20:
         raise ApiDomainError(
             code="UNPARSEABLE_REPORT",
             message="Uploaded report is too short to parse.",
@@ -75,15 +94,17 @@ def _parse_markdown_report(text: str) -> tuple[dict[str, Any], list[str]]:
         )
 
     summary_match = re.search(
-        r"##\s*(?:1\.)?\s*Case\s*Summary\s*\n(.*?)(?=\n##\s|\Z)",
-        text,
+        r"##\s*(?:1\.)?\s*Case\s*(?:Summary|Overview)\s*\n(.*?)(?=\n##\s|\n###\s*Finding|\Z)",
+        cleaned,
         re.IGNORECASE | re.DOTALL,
     )
-    case_summary = summary_match.group(1).strip() if summary_match else text[:400].strip()
+    case_summary = summary_match.group(1).strip() if summary_match else cleaned[:400].strip()
     if not summary_match:
-        warnings.append("Missing explicit Case Summary heading; extracted leading paragraph.")
+        warnings.append("Missing explicit `## Case Summary` heading; extracted leading paragraph.")
 
-    finding_blocks = re.split(r"\n###\s*Finding\s*\d*[:\s-]*", text, flags=re.IGNORECASE)
+    # Split findings before optional Finding Chains section
+    findings_region = re.split(r"\n##\s*Finding\s*Chains\b", cleaned, flags=re.IGNORECASE)[0]
+    finding_blocks = re.split(r"\n###\s*Finding\s*\d*[:\s-]*", findings_region, flags=re.IGNORECASE)
     parsed_findings: list[dict[str, str]] = []
     for blk in finding_blocks[1:]:
         lines = blk.strip().splitlines()
@@ -92,7 +113,7 @@ def _parse_markdown_report(text: str) -> tuple[dict[str, Any], list[str]]:
 
         def _field(label: str) -> str:
             m = re.search(
-                rf"-\s*\*\*{label}[:\*]*\s*(.*?)(?=\n-\s*\*\*|\Z)",
+                rf"(?:^|\n)\s*(?:-\s*)?(?:\*\*)?{label}(?:\*\*)?\s*:\s*(?:\*\*)?\s*(.*?)(?=\n\s*(?:-\s*)?(?:\*\*)?[A-Za-z][^:\n]{{1,32}}(?:\*\*)?\s*:|\Z)",
                 body,
                 re.IGNORECASE | re.DOTALL,
             )
@@ -101,13 +122,13 @@ def _parse_markdown_report(text: str) -> tuple[dict[str, Any], list[str]]:
         parsed_findings.append(
             {
                 "title": title,
-                "status": _field("Status") or "Confirmed",
-                "severity": _field("Severity") or "Medium",
+                "status": _normalize_status(_field("Status")),
+                "severity": _normalize_severity(_field("Severity")),
                 "location": _field("Location(?:\\s*&\\s*Evidence)?"),
                 "root_cause": _field("Root\\s*Cause"),
                 "expected_vs_actual": _field("Expected\\s*vs\\.?\\s*Actual(?:\\s*Behavior)?"),
                 "impact": _field("Impact(?:\\s*&\\s*Risk)?"),
-                "correction": _field("Proposed\\s*Correction"),
+                "correction": _field("(?:Proposed\\s*)?(?:Correction|Fix)"),
                 "prevention": _field("Prevention(?:\\s*(?:&|and)\\s*Validation)?"),
             }
         )
@@ -115,10 +136,30 @@ def _parse_markdown_report(text: str) -> tuple[dict[str, Any], list[str]]:
     if not parsed_findings:
         warnings.append("No `### Finding` blocks detected; please review and add findings before submit.")
 
+    # Optional L15 Finding Chains section
+    parsed_chains: list[dict[str, str]] = []
+    chains_split = re.split(r"\n##\s*Finding\s*Chains\b", cleaned, flags=re.IGNORECASE)
+    if len(chains_split) > 1:
+        chain_blocks = re.split(r"\n###\s*Chain\s*\d*[:\s-]*", chains_split[1], flags=re.IGNORECASE)
+        for cblk in chain_blocks[1:]:
+            clines = cblk.strip().splitlines()
+            ctitle = clines[0].strip() if clines else ""
+            cbody = "\n".join(clines[1:])
+            rc_m = re.search(r"Root\s*Cause(?:\*\*)?\s*:\s*(.*?)(?=\n\s*(?:-\s*)?(?:\*\*)?System|\Z)", cbody, re.IGNORECASE | re.DOTALL)
+            si_m = re.search(r"System\s*Impact(?:\*\*)?\s*:\s*(.*)", cbody, re.IGNORECASE | re.DOTALL)
+            if ctitle or rc_m:
+                parsed_chains.append(
+                    {
+                        "chain_title": ctitle,
+                        "root_cause": rc_m.group(1).strip() if rc_m else cbody.strip(),
+                        "system_impact": si_m.group(1).strip() if si_m else "",
+                    }
+                )
+
     return {
         "case_summary": case_summary,
         "findings": parsed_findings,
-        "finding_chains": [],
+        "finding_chains": parsed_chains,
     }, warnings
 
 

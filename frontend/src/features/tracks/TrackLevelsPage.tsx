@@ -99,21 +99,39 @@ export function TrackLevelsPage() {
     return mins >= 120 ? `${(mins / 60).toFixed(1)}h` : `${mins}m`;
   };
 
+  const actBands = [
+    {
+      title: "ACT I // SKIRMISH",
+      toneClass: "text-accent",
+      items: levels.filter((l) => l.number <= 5),
+    },
+    {
+      title: "ACT II // TACTICAL OPS",
+      toneClass: "text-accent-gold",
+      items: levels.filter((l) => l.number >= 6 && l.number <= 10),
+    },
+    {
+      title: "ACT III // RAID BOSSES",
+      toneClass: "text-accent-crimson",
+      items: levels.filter((l) => l.number >= 11),
+    },
+  ].filter((b) => b.items.length > 0);
+
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="hud-chamfer border border-accent-violet/50 bg-surface p-5 flex flex-wrap items-center justify-between gap-4">
-        <div>
+      <div className="hud-chamfer border border-accent-violet/45 bg-surface p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
+        <div className="min-w-0">
           <Link to="/tracks" className="inline-flex items-center gap-1.5 font-mono text-xs text-txt-muted hover:text-accent">
             <ArrowLeft className="h-3.5 w-3.5" /> BACK TO SKILL TREE
           </Link>
-          <h1 className="mt-1.5 font-display text-2xl font-bold uppercase tracking-wide sm:text-3xl">
+          <h1 className="mt-1.5 font-display text-xl font-bold uppercase tracking-wide sm:text-3xl truncate">
             {track?.name || slug} // MISSION SELECT
           </h1>
           {track?.description && <p className="mt-1 text-xs text-txt-secondary">{track.description}</p>}
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
           <div className="flex items-center gap-1 rounded-sm border border-borderDefault bg-codeBg p-1">
             <button
               type="button"
@@ -141,89 +159,95 @@ export function TrackLevelsPage() {
       </div>
 
       {viewMode === "HEX_MAP" ? (
-        /* Topographic Hexagonal Campaign Map (Inspired by Image #1 MISSION SELECT) */
         <div className="space-y-6">
-          <div className="hud-chamfer relative overflow-hidden border border-accent/45 topo-map-bg p-6 sm:p-8 shadow-modal">
-            <div className="mb-6 flex items-center justify-between">
-              <span className="hud-chamfer-sm bg-accent px-3 py-1 font-display text-xs font-bold uppercase tracking-widest text-slate-950">
+          {/* Adaptive Topographic Campaign Map */}
+          <div className="hud-chamfer relative overflow-hidden border border-borderDefault topo-map-bg p-4 sm:p-7 shadow-card space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-borderDefault/60 pb-3">
+              <span className="hud-chamfer-sm bg-cta-solid px-3 py-1 font-display text-[11px] font-bold uppercase tracking-widest text-white">
                 MISSION SELECT // {(track?.name || slug || "").toUpperCase()}
               </span>
-              <span className="font-mono text-[11px] text-accent">
-                SELECT HEX NODE TO INSPECT BRIEFING
+              <span className="font-mono text-[11px] font-semibold text-accent">
+                CLICK ANY HEX NODE TO INSPECT OR DEPLOY
               </span>
             </div>
 
-            {/* Connected Hex Nodes Path */}
-            <div className="flex flex-wrap items-center justify-center gap-y-6 gap-x-2 py-4">
-              {levels.map((lvl, idx) => {
-                const isSelected = selectedLevel?.number === lvl.number;
-                const isPassed = lvl.state === "PASSED";
-                const isActive = lvl.state === "IN_PROGRESS" || Boolean(lvl.active_attempt_id);
-                const isAvailable = lvl.state === "AVAILABLE" || lvl.can_start;
-                const isBoss = lvl.number >= 11;
-
-                const hexTone = isPassed
-                  ? "from-emerald-500/40 to-lime-500/30 border-status-pass text-status-pass shadow-glowPass"
-                  : isActive
-                    ? "from-amber-500/40 to-orange-500/30 border-accent-gold text-accent-gold shadow-glowGold"
-                    : isBoss && isAvailable
-                      ? "from-rose-600/45 to-violet-600/35 border-accent-crimson text-accent-crimson shadow-glowCrimson"
-                      : isAvailable
-                        ? "from-cyan-500/35 to-violet-600/35 border-accent text-accent shadow-glowCyan"
-                        : "from-slate-800/70 to-slate-900/80 border-borderDefault text-txt-muted opacity-55";
-
-                return (
-                  <div key={lvl.number} className="flex items-center">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedLevelNum(lvl.number)}
-                      className="group relative flex flex-col items-center focus:outline-none"
-                    >
-                      <div
-                        className={`hud-hex flex h-20 w-20 flex-col items-center justify-center border-2 bg-gradient-to-br transition-all ${hexTone} ${
-                          isSelected ? "scale-115 ring-2 ring-white/40" : "hover:scale-105"
-                        }`}
-                      >
-                        {isPassed ? (
-                          <CheckCircle2 className="h-5 w-5" />
-                        ) : isBoss ? (
-                          <Skull className="h-5 w-5" />
-                        ) : lvl.number >= 6 ? (
-                          <BookOpen className="h-5 w-5" />
-                        ) : isAvailable ? (
-                          <Swords className="h-5 w-5" />
-                        ) : (
-                          <Lock className="h-4 w-4" />
-                        )}
-                        <span className="mt-1 font-mono text-[11px] font-bold">
-                          L{String(lvl.number).padStart(2, "0")}
-                        </span>
-                      </div>
-                      {isSelected && (
-                        <span className="mt-1.5 h-1.5 w-6 rounded-full bg-accent shadow-glowCyan" />
-                      )}
-                    </button>
-
-                    {idx < levels.length - 1 && (
-                      <div
-                        className={`h-0.5 w-5 sm:w-8 ${
-                          isPassed
-                            ? "bg-status-pass shadow-glowPass"
-                            : isActive || isAvailable
-                              ? "bg-accent/70"
-                              : "bg-borderSubtle"
-                        }`}
-                      />
-                    )}
+            {/* Staggered Responsive Acts */}
+            <div className="space-y-6">
+              {actBands.map((band) => (
+                <div key={band.title} className="space-y-3">
+                  <div className="flex items-center gap-3">
+                    <span className={`font-mono text-[11px] font-bold uppercase tracking-widest ${band.toneClass}`}>
+                      {band.title}
+                    </span>
+                    <div className="h-px flex-1 bg-borderDefault/70" />
                   </div>
-                );
-              })}
+
+                  <div className="grid grid-cols-3 gap-3 sm:grid-cols-5 sm:gap-4">
+                    {band.items.map((lvl) => {
+                      const isSelected = selectedLevel?.number === lvl.number;
+                      const isPassed = lvl.state === "PASSED";
+                      const isActive = lvl.state === "IN_PROGRESS" || Boolean(lvl.active_attempt_id);
+                      const isAvailable = lvl.state === "AVAILABLE" || lvl.can_start;
+                      const isBoss = lvl.number >= 11;
+
+                      const hexClasses = isPassed
+                        ? "border-status-pass bg-emerald-500/15 text-status-pass shadow-glowPass"
+                        : isActive
+                          ? "border-accent-gold bg-accent-goldSoft text-accent-gold shadow-glowGold"
+                          : isBoss && isAvailable
+                            ? "border-accent-crimson bg-accent-crimsonSoft text-accent-crimson shadow-glowCrimson"
+                            : isAvailable
+                              ? "border-accent bg-accent-soft text-accent shadow-glowCyan"
+                              : "border-borderDefault bg-surface/90 text-txt-muted";
+
+                      return (
+                        <button
+                          key={lvl.number}
+                          type="button"
+                          onClick={() => setSelectedLevelNum(lvl.number)}
+                          onDoubleClick={() => {
+                            if (lvl.can_start || lvl.active_attempt_id) void handleStart(lvl);
+                          }}
+                          className={`group flex flex-col items-center rounded-md border p-2.5 transition-all focus:outline-none ${
+                            isSelected
+                              ? "border-accent-violet bg-surface/95 shadow-glowViolet scale-[1.03]"
+                              : "border-transparent hover:border-borderDefault hover:bg-surface/60"
+                          }`}
+                        >
+                          <div
+                            className={`hud-hex flex h-16 w-16 sm:h-20 sm:w-20 flex-col items-center justify-center border-2 transition-transform group-hover:scale-105 ${hexClasses}`}
+                          >
+                            {isPassed ? (
+                              <CheckCircle2 className="h-5 w-5" />
+                            ) : isBoss ? (
+                              <Skull className="h-5 w-5" />
+                            ) : lvl.number >= 6 ? (
+                              <BookOpen className="h-4 w-4 sm:h-5 sm:w-5" />
+                            ) : isAvailable ? (
+                              <Swords className="h-4 w-4 sm:h-5 sm:w-5" />
+                            ) : (
+                              <Lock className="h-4 w-4" />
+                            )}
+                            <span className="mt-1 font-mono text-[11px] font-bold">
+                              L{String(lvl.number).padStart(2, "0")}
+                            </span>
+                          </div>
+
+                          <span className="mt-2 line-clamp-1 font-mono text-[10px] font-semibold text-txt-secondary">
+                            {lvl.best_score ? `${lvl.best_score}% BEST` : formatDuration(lvl.time_limit_seconds)}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
 
-          {/* Selected Mission Tactical Briefing & Launch Deck */}
+          {/* Selected Mission Briefing & Launch Deck */}
           {selectedLevel && (
-            <div className="hud-chamfer border border-accent-violet/50 bg-surface p-6 shadow-glowViolet flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="hud-chamfer border border-accent-violet/50 bg-surface p-5 sm:p-6 shadow-card flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
               <div className="space-y-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge tone={selectedLevel.number >= 11 ? "critical" : "cyan"}>
@@ -245,7 +269,7 @@ export function TrackLevelsPage() {
                   <Badge tone="neutral">{selectedLevel.case_source}</Badge>
                 </div>
 
-                <h2 className="font-display text-xl font-bold uppercase text-txt-primary">
+                <h2 className="font-display text-lg font-bold uppercase text-txt-primary sm:text-xl">
                   {selectedLevel.title}
                 </h2>
 
@@ -272,12 +296,13 @@ export function TrackLevelsPage() {
 
               <div className="shrink-0">
                 {selectedLevel.active_attempt_id ? (
-                  <Button variant="gold" size="lg" onClick={() => handleStart(selectedLevel)}>
+                  <Button variant="gold" size="lg" className="w-full sm:w-auto" onClick={() => handleStart(selectedLevel)}>
                     <Play className="h-4 w-4" /> Resume Mission
                   </Button>
                 ) : (
                   <Button
                     size="lg"
+                    className="w-full sm:w-auto"
                     variant={selectedLevel.can_start ? "primary" : "secondary"}
                     disabled={!selectedLevel.can_start}
                     loading={startingLevel === selectedLevel.number}
@@ -302,7 +327,7 @@ export function TrackLevelsPage() {
                   lvl.state === "PASSED"
                     ? "border-status-pass/50 bg-surface"
                     : isLocked
-                      ? "border-borderSubtle bg-primaryBg/60 opacity-60"
+                      ? "border-borderSubtle bg-surface/60 opacity-65"
                       : "border-borderDefault bg-surface"
                 }`}
               >

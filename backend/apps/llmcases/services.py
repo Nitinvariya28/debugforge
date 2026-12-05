@@ -135,7 +135,7 @@ def acquire_case_for_attempt(
             .order_by("-created_at")[:10]
             .values_list("fingerprint_json", flat=True)
         )
-        for _ in range(3):
+        for _ in range(2):
             try:
                 gen_prompt = render_prompt(
                     "generator",
@@ -153,6 +153,7 @@ def acquire_case_for_attempt(
                     prompt=gen_prompt,
                     response_model=GeneratedCase,
                     system_instruction="Author realistic static debugging cases. Never execute code or expose secrets.",
+                    max_retries=1,
                 )
                 candidate: GeneratedCase = gen_res.parsed  # type: ignore[assignment]
                 if not _evidence_lines_valid(candidate):
@@ -175,6 +176,7 @@ def acquire_case_for_attempt(
                     prompt=val_prompt,
                     response_model=ValidationResult,
                     system_instruction="Strictly audit static evidence grounding, difficulty, and secret safety.",
+                    max_retries=1,
                 )
                 validation: ValidationResult = val_res.parsed  # type: ignore[assignment]
                 if (

@@ -13,14 +13,14 @@ export function defineDebugForgeThemes(monaco: typeof Monaco): void {
       { token: "identifier", foreground: "E2ECFF" },
     ],
     colors: {
-      "editor.background": "#080B14",
-      "editor.foreground": "#E2ECFF",
-      "editorGutter.background": "#06080F",
-      "editorLineNumber.foreground": "#3B5184",
-      "editorLineNumber.activeForeground": "#00E5FF",
-      "editor.lineHighlightBackground": "#101626",
-      "editor.selectionBackground": "#00E5FF30",
-      "editorCursor.foreground": "#00E5FF",
+      "editor.background": "#0F162B",
+      "editor.foreground": "#E8EEFF",
+      "editorGutter.background": "#0D1324",
+      "editorLineNumber.foreground": "#4A66AD",
+      "editorLineNumber.activeForeground": "#22D3EE",
+      "editor.lineHighlightBackground": "#18223E",
+      "editor.selectionBackground": "#8B5CF63D",
+      "editorCursor.foreground": "#22D3EE",
     },
   });
 

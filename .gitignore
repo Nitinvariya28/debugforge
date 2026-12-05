@@ -27,6 +27,7 @@ htmlcov/
 *.db
 backend/staticfiles/
 backend/media/
+backend/storage/
 
 # Environment variables (keep .env.example tracked)
 .env

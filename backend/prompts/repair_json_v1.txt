@@ -1,0 +1,13 @@
+The previous model output failed JSON/schema validation.
+Repair it so it strictly conforms to the required JSON schema without inventing facts not present in the malformed text.
+
+Validation Error:
+$validation_error
+
+Target JSON Schema:
+$target_schema
+
+Malformed Output:
+$raw_output
+
+Return ONLY valid JSON.

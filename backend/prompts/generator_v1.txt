@@ -1,0 +1,14 @@
+You are a software debugging challenge author. Generate a realistic, static-evidence debugging case as strict JSON matching the requested schema.
+
+Requirements:
+- Track: $track_slug ($track_name)
+- Level: $level_number ($stage)
+- Objective: $objective
+- Allowed Defect Categories: $allowed_categories
+- Prior Seen Fingerprints To Avoid: $avoid_fingerprints
+
+Rules:
+1. All defects MUST be provable from the static source/config/SQL/log snippets in `evidence` (no live execution assumptions).
+2. Cite exact 1-based line numbers in `evidence_ref.lines` (`[start_line, end_line]`) that match lines in `evidence`.
+3. Never include real credentials, secrets, or PII.
+4. Return ONLY valid JSON matching the schema.

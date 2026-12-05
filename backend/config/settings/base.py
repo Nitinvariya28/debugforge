@@ -144,6 +144,9 @@ REST_FRAMEWORK = {
     "DEFAULT_FILTER_BACKENDS": (
         "django_filters.rest_framework.DjangoFilterBackend",
     ),
+    "DEFAULT_PAGINATION_CLASS": "apps.common.pagination.StandardPagination",
+    "PAGE_SIZE": 20,
+    "EXCEPTION_HANDLER": "apps.common.exceptions.api_exception_handler",
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "DEFAULT_THROTTLE_RATES": {
         "login": "5/min",
@@ -175,3 +178,31 @@ SPECTACULAR_SETTINGS = {
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
 }
+
+# LLM & Embedding REST APIs (zero local model installs; primary: Google Gemini Free Tier)
+LLM_PROVIDER = os.environ.get("LLM_PROVIDER", "gemini")
+GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
+GEMINI_BASE_URL = os.environ.get(
+    "GEMINI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta"
+)
+GEMINI_GENERATOR_MODEL = os.environ.get("GEMINI_GENERATOR_MODEL", "gemini-3.5-flash-lite")
+GEMINI_HINT_MODEL = os.environ.get("GEMINI_HINT_MODEL", "gemini-3.5-flash-lite")
+GEMINI_VALIDATOR_MODEL = os.environ.get("GEMINI_VALIDATOR_MODEL", "gemini-3.8-flash")
+GEMINI_JUDGE_MODEL = os.environ.get("GEMINI_JUDGE_MODEL", "gemini-3.8-flash")
+GEMINI_EMBEDDING_MODEL = os.environ.get("GEMINI_EMBEDDING_MODEL", "gemini-embedding-001")
+
+# Optional secondary provider: Hugging Face Router / Inference Providers HTTP API
+HF_TOKEN = os.environ.get("HF_TOKEN") or os.environ.get("HUGGINGFACE_API_KEY", "")
+HF_ROUTER_BASE_URL = os.environ.get("HF_ROUTER_BASE_URL", "https://router.huggingface.co/v1")
+HF_EMBEDDING_URL = os.environ.get(
+    "HF_EMBEDDING_URL",
+    "https://router.huggingface.co/hf-inference/models/BAAI/bge-base-en-v1.5/pipeline/feature-extraction",
+)
+HF_GENERATOR_MODEL = os.environ.get("HF_GENERATOR_MODEL", "Qwen/Qwen2.5-Coder-7B-Instruct")
+HF_VALIDATOR_MODEL = os.environ.get("HF_VALIDATOR_MODEL", "Qwen/Qwen2.5-Coder-32B-Instruct")
+HF_JUDGE_MODEL = os.environ.get("HF_JUDGE_MODEL", "Qwen/Qwen2.5-Coder-32B-Instruct")
+HF_HINT_MODEL = os.environ.get("HF_HINT_MODEL", "Qwen/Qwen2.5-Coder-7B-Instruct")
+HF_EMBEDDING_MODEL = os.environ.get("HF_EMBEDDING_MODEL", "BAAI/bge-base-en-v1.5")
+
+EMBEDDING_DIMENSION = int(os.environ.get("EMBEDDING_DIMENSION", "768"))
+LLM_TIMEOUT_SECONDS = int(os.environ.get("LLM_TIMEOUT_SECONDS", "45"))

@@ -6,7 +6,7 @@ from datetime import timedelta
 from decimal import Decimal
 
 from django.db import transaction
-from django.db.models import F
+from django.db.models import Count, F, Q, Sum
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from drf_spectacular.types import OpenApiTypes
@@ -15,23 +15,32 @@ from rest_framework import permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.accounts.models import Profile, TimeAccommodation, User
+from apps.accounts.models import Profile, TimeAccommodation, User, UserRole
+from apps.adminops.consistency import audit_database_issues, reconcile_database_consistency
 from apps.adminops.models import (
     AuditLog,
     Dispute,
     DisputeStatus,
     FlagStatus,
     IntegrityFlag,
+    LlmCallLog,
+    LlmCallStatus,
+    OutboxStatus,
+    VectorOutbox,
 )
 from apps.attempts.models import Attempt, AttemptStatus
+from apps.catalog.models import Track
 from apps.common.exceptions import ApiDomainError
 from apps.common.pagination import StandardPagination
 from apps.common.permissions import IsAdminRole, IsReviewerOrAdmin
+from apps.curriculum.models import Level
 from apps.evaluation.judge_pipeline import _load_scoring_config
 from apps.evaluation.models import Evaluation, EvaluationStatus, FindingMatch
 from apps.evaluation.scoring import FindingSpec, JudgeOutputData, score_report
+from apps.llmcases.models import LlmCase, LlmCaseStatus
 from apps.progression.models import LevelProgress, ProgressState, XpLedger, XpReason
 from apps.progression.services import apply_evaluation_progression
+from apps.projectbank.models import LargeProject, ProjectStatus
 
 
 def _void_attempt_tx(attempt: Attempt, actor: User, reason: str) -> None:
@@ -382,3 +391,265 @@ class AdminUserAccommodationView(APIView):
             },
             status=status.HTTP_201_CREATED,
         )
+
+
+class AdminOverviewView(APIView):
+    permission_classes = [IsReviewerOrAdmin]
+
+    @extend_schema(responses={200: OpenApiTypes.OBJECT})
+    def get(self, request):
+        consistency = audit_database_issues()
+        return Response(
+            {
+                "counts": {
+                    "users": User.objects.count(),
+                    "learners": User.objects.filter(role=UserRole.LEARNER).count(),
+                    "tracks": Track.objects.count(),
+                    "levels": Level.objects.count(),
+                    "llm_cases_active": LlmCase.objects.filter(status=LlmCaseStatus.ACTIVE).count(),
+                    "llm_cases_reserve": LlmCase.objects.filter(status=LlmCaseStatus.RESERVE).count(),
+                    "projects_validated": LargeProject.objects.filter(
+                        status__in=[ProjectStatus.VALIDATED, ProjectStatus.FROZEN]
+                    ).count(),
+                    "attempts_total": Attempt.objects.count(),
+                    "attempts_active": Attempt.objects.filter(status=AttemptStatus.ACTIVE).count(),
+                    "attempts_eval_error": Attempt.objects.filter(status=AttemptStatus.EVAL_ERROR).count(),
+                    "evaluations_total": Evaluation.objects.count(),
+                    "open_disputes": Dispute.objects.filter(status=DisputeStatus.OPEN).count(),
+                    "open_flags": IntegrityFlag.objects.filter(status=FlagStatus.OPEN).count(),
+                    "llm_calls_failed": LlmCallLog.objects.filter(status=LlmCallStatus.FAILED).count(),
+                    "vector_outbox_pending": VectorOutbox.objects.filter(status=OutboxStatus.PENDING).count(),
+                },
+                "consistency": consistency,
+            }
+        )
+
+
+class AdminConsistencyReconcileView(APIView):
+    permission_classes = [IsAdminRole]
+
+    @extend_schema(request=None, responses={200: OpenApiTypes.OBJECT})
+    def post(self, request):
+        result = reconcile_database_consistency(actor=request.user)
+        return Response(result, status=status.HTTP_200_OK)
+
+
+class AdminUserListView(APIView):
+    permission_classes = [IsAdminRole]
+
+    @extend_schema(responses={200: OpenApiTypes.OBJECT})
+    def get(self, request):
+        qs = User.objects.all().select_related("profile").order_by("-created_at", "id")
+        search = (request.query_params.get("search") or "").strip()
+        role = (request.query_params.get("role") or "").strip().upper()
+        if search:
+            qs = qs.filter(Q(email__icontains=search) | Q(profile__display_name__icontains=search))
+        if role in {UserRole.LEARNER, UserRole.REVIEWER, UserRole.ADMIN}:
+            qs = qs.filter(role=role)
+
+        paginator = StandardPagination()
+        page = paginator.paginate_queryset(qs, request, view=self)
+        user_ids = [u.id for u in page]
+
+        ledger_totals = dict(
+            XpLedger.objects.filter(user_id__in=user_ids)
+            .values("user_id")
+            .annotate(total=Sum("amount"))
+            .values_list("user_id", "total")
+        )
+        attempt_counts = dict(
+            Attempt.objects.filter(user_id__in=user_ids)
+            .values("user_id")
+            .annotate(c=Count("id"))
+            .values_list("user_id", "c")
+        )
+        passed_counts = dict(
+            LevelProgress.objects.filter(user_id__in=user_ids, state=ProgressState.PASSED)
+            .values("user_id")
+            .annotate(c=Count("id"))
+            .values_list("user_id", "c")
+        )
+        now = timezone.now()
+        accomm_map: dict[int, str] = {}
+        for ac in TimeAccommodation.objects.filter(user_id__in=user_ids, is_active=True).order_by("-created_at"):
+            if ac.user_id not in accomm_map and (ac.expires_at is None or ac.expires_at > now):
+                accomm_map[ac.user_id] = f"{ac.multiplier:.2f}"
+
+        data = []
+        for u in page:
+            profile = getattr(u, "profile", None)
+            total_xp = profile.total_xp if profile else 0
+            ledger_xp = int(ledger_totals.get(u.id) or 0)
+            data.append(
+                {
+                    "id": u.id,
+                    "email": u.email,
+                    "display_name": profile.display_name if profile else u.email.split("@")[0],
+                    "role": u.role,
+                    "is_active": u.is_active,
+                    "total_xp": total_xp,
+                    "ledger_xp": ledger_xp,
+                    "xp_consistent": total_xp == ledger_xp,
+                    "current_streak": profile.current_streak if profile else 0,
+                    "longest_streak": profile.longest_streak if profile else 0,
+                    "active_accommodation_multiplier": accomm_map.get(u.id, "1.00"),
+                    "attempts_count": int(attempt_counts.get(u.id) or 0),
+                    "passed_levels_count": int(passed_counts.get(u.id) or 0),
+                    "date_joined": u.created_at.isoformat(),
+                }
+            )
+        return paginator.get_paginated_response(data)
+
+
+class AdminUserUpdateView(APIView):
+    permission_classes = [IsAdminRole]
+
+    @extend_schema(request=OpenApiTypes.OBJECT, responses={200: OpenApiTypes.OBJECT})
+    @transaction.atomic
+    def patch(self, request, user_id: int):
+        target = get_object_or_404(User, pk=user_id)
+        before = {"role": target.role, "is_active": target.is_active}
+
+        if "role" in request.data:
+            new_role = str(request.data["role"]).upper()
+            if new_role not in {UserRole.LEARNER, UserRole.REVIEWER, UserRole.ADMIN}:
+                raise ApiDomainError(
+                    code="VALIDATION_ERROR",
+                    message="role must be LEARNER, REVIEWER, or ADMIN.",
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                )
+            if target.id == request.user.id and new_role != UserRole.ADMIN:
+                raise ApiDomainError(
+                    code="SELF_DEMOTION_FORBIDDEN",
+                    message="You cannot remove your own ADMIN role.",
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                )
+            target.role = new_role
+            target.is_staff = new_role == UserRole.ADMIN
+
+        if "is_active" in request.data:
+            new_active = bool(request.data["is_active"])
+            if target.id == request.user.id and not new_active:
+                raise ApiDomainError(
+                    code="SELF_DEACTIVATION_FORBIDDEN",
+                    message="You cannot deactivate your own active admin account.",
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                )
+            target.is_active = new_active
+
+        target.save(update_fields=["role", "is_staff", "is_active"])
+        AuditLog.objects.create(
+            actor=request.user,
+            action="UPDATE_USER_ACCESS",
+            target_type="User",
+            target_id=str(target.id),
+            before_json=before,
+            after_json={"role": target.role, "is_active": target.is_active},
+        )
+        return Response({"id": target.id, "email": target.email, "role": target.role, "is_active": target.is_active})
+
+
+class AdminAttemptListView(APIView):
+    permission_classes = [IsReviewerOrAdmin]
+
+    @extend_schema(responses={200: OpenApiTypes.OBJECT})
+    def get(self, request):
+        qs = (
+            Attempt.objects.all()
+            .select_related("user", "user__profile", "track", "level", "submission__evaluation")
+            .order_by("-created_at")
+        )
+        status_filter = (request.query_params.get("status") or "").strip().upper()
+        track_filter = (request.query_params.get("track") or "").strip()
+        user_id_filter = (request.query_params.get("user_id") or "").strip()
+
+        if status_filter and status_filter != "ALL":
+            qs = qs.filter(status=status_filter)
+        if track_filter:
+            qs = qs.filter(track__slug=track_filter)
+        if user_id_filter.isdigit():
+            qs = qs.filter(user_id=int(user_id_filter))
+
+        paginator = StandardPagination()
+        page = paginator.paginate_queryset(qs, request, view=self)
+        data = []
+        for a in page:
+            sub = getattr(a, "submission", None)
+            ev = getattr(sub, "evaluation", None) if sub else None
+            profile = getattr(a.user, "profile", None)
+            data.append(
+                {
+                    "id": str(a.id),
+                    "user_id": a.user_id,
+                    "user_email": a.user.email,
+                    "display_name": profile.display_name if profile else a.user.email,
+                    "track": a.track.slug,
+                    "level_number": a.level.number,
+                    "case_kind": a.case_kind,
+                    "status": a.status,
+                    "counted": a.counted,
+                    "started_at": a.started_at.isoformat() if a.started_at else None,
+                    "deadline_at": a.deadline_at.isoformat() if a.deadline_at else None,
+                    "submitted_at": a.submitted_at.isoformat() if a.submitted_at else None,
+                    "total_score": f"{ev.total_score:.1f}" if ev else None,
+                    "passed": ev.passed if ev else None,
+                    "created_at": a.created_at.isoformat(),
+                }
+            )
+        return paginator.get_paginated_response(data)
+
+
+class AdminLlmCallLogListView(APIView):
+    permission_classes = [IsReviewerOrAdmin]
+
+    @extend_schema(responses={200: OpenApiTypes.OBJECT})
+    def get(self, request):
+        qs = LlmCallLog.objects.all().order_by("-created_at", "-id")
+        status_filter = (request.query_params.get("status") or "").strip().upper()
+        purpose_filter = (request.query_params.get("purpose") or "").strip().upper()
+        if status_filter and status_filter != "ALL":
+            qs = qs.filter(status=status_filter)
+        if purpose_filter and purpose_filter != "ALL":
+            qs = qs.filter(purpose=purpose_filter)
+
+        paginator = StandardPagination()
+        page = paginator.paginate_queryset(qs, request, view=self)
+        data = [
+            {
+                "id": log.id,
+                "attempt_id": str(log.attempt_id) if log.attempt_id else None,
+                "purpose": log.purpose,
+                "model": log.model,
+                "status": log.status,
+                "latency_ms": log.latency_ms,
+                "tokens_in": log.tokens_in,
+                "tokens_out": log.tokens_out,
+                "error_message": log.error_message,
+                "created_at": log.created_at.isoformat(),
+            }
+            for log in page
+        ]
+        return paginator.get_paginated_response(data)
+
+
+class AdminAuditLogListView(APIView):
+    permission_classes = [IsAdminRole]
+
+    @extend_schema(responses={200: OpenApiTypes.OBJECT})
+    def get(self, request):
+        qs = AuditLog.objects.all().select_related("actor").order_by("-created_at", "-id")
+        paginator = StandardPagination()
+        page = paginator.paginate_queryset(qs, request, view=self)
+        data = [
+            {
+                "id": a.id,
+                "actor_email": a.actor.email if a.actor else "system",
+                "action": a.action,
+                "target_type": a.target_type,
+                "target_id": a.target_id,
+                "after_json": a.after_json,
+                "created_at": a.created_at.isoformat(),
+            }
+            for a in page
+        ]
+        return paginator.get_paginated_response(data)

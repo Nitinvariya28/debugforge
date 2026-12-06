@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import {
   Award,
   CheckCircle2,
@@ -47,6 +48,20 @@ export function ActivityPage() {
     });
   }, []);
 
+  const xpTrajectory = useMemo(() => {
+    const rows = [...(xp?.ledger.results || [])].reverse();
+    let cumulative = 0;
+    return rows.map((entry, idx) => {
+      cumulative += entry.amount;
+      return {
+        step: `#${idx + 1}`,
+        xp: Math.max(0, cumulative),
+        delta: entry.amount,
+        reason: entry.reason,
+      };
+    });
+  }, [xp]);
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -62,6 +77,50 @@ export function ActivityPage() {
           <Zap className="h-3.5 w-3.5" /> {xp?.total_xp ?? 0} TOTAL XP
         </Badge>
       </div>
+
+      {xpTrajectory.length > 0 && (
+        <Card className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="font-display text-sm font-bold uppercase tracking-wider text-txt-primary">
+              Cumulative XP Velocity
+            </h2>
+            <span className="font-mono text-[11px] text-accent">
+              {xpTrajectory.length} LEDGER EVENTS
+            </span>
+          </div>
+          <div className="h-52 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={xpTrajectory} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
+                <defs>
+                  <linearGradient id="dfXpAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#8B5CF6" stopOpacity={0.45} />
+                    <stop offset="95%" stopColor="#22D3EE" stopOpacity={0.04} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--df-border-subtle)" />
+                <XAxis dataKey="step" tick={{ fill: "var(--df-text-muted)", fontSize: 10 }} />
+                <YAxis tick={{ fill: "var(--df-text-muted)", fontSize: 10 }} />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: "var(--df-bg-surface)",
+                    border: "1px solid var(--df-border-default)",
+                    borderRadius: "6px",
+                    fontSize: "12px",
+                    color: "var(--df-text-primary)",
+                  }}
+                />
+                <Area
+                  type="monotone"
+                  dataKey="xp"
+                  stroke="#8B5CF6"
+                  strokeWidth={2}
+                  fill="url(#dfXpAreaGrad)"
+                />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+        </Card>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card className="space-y-3">

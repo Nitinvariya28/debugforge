@@ -12,7 +12,19 @@ import {
   Trophy,
   Zap,
 } from "lucide-react";
-import { PolarAngleAxis, PolarGrid, Radar, RadarChart, ResponsiveContainer, Tooltip } from "recharts";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  PolarAngleAxis,
+  PolarGrid,
+  Radar,
+  RadarChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 
 import { apiFetch } from "@/lib/apiClient";
 import { computePlayerRank } from "@/lib/rankSystem";
@@ -48,6 +60,7 @@ export function DashboardPage() {
   const [me, setMe] = useState<MeProfile | null>(null);
   const [progress, setProgress] = useState<ProgressResponse | null>(null);
   const [analytics, setAnalytics] = useState<AnalyticsResponse | null>(null);
+  const [radarView, setRadarView] = useState<"RADAR" | "BARS">("RADAR");
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -222,20 +235,49 @@ export function DashboardPage() {
             <div className="space-y-2.5">
               {tracks.slice(0, 4).map((t) => {
                 const pct = t.total_levels > 0 ? Math.round((t.passed_levels / t.total_levels) * 100) : 0;
+                const miniCircumference = 2 * Math.PI * 13;
                 return (
                   <Link
                     key={t.slug}
                     to={`/tracks/${t.slug}`}
-                    className="block rounded-sm border border-borderSubtle bg-codeBg p-2.5 transition-colors hover:border-accent"
+                    className="flex items-center gap-3 rounded-sm border border-borderSubtle bg-codeBg p-2.5 transition-colors hover:border-accent"
                   >
-                    <div className="flex items-center justify-between gap-2 font-mono text-xs">
-                      <span className="truncate font-bold text-txt-primary">{t.name}</span>
-                      <span className="shrink-0 text-accent">
-                        {t.passed_levels}/{t.total_levels}
+                    <div className="relative flex h-9 w-9 shrink-0 items-center justify-center">
+                      <svg viewBox="0 0 32 32" className="h-9 w-9 -rotate-90">
+                        <circle
+                          cx="16"
+                          cy="16"
+                          r="13"
+                          fill="none"
+                          stroke="var(--df-border-default)"
+                          strokeWidth="3"
+                        />
+                        <circle
+                          cx="16"
+                          cy="16"
+                          r="13"
+                          fill="none"
+                          stroke="var(--df-accent-cyan)"
+                          strokeWidth="3"
+                          strokeLinecap="round"
+                          strokeDasharray={miniCircumference}
+                          strokeDashoffset={miniCircumference * (1 - pct / 100)}
+                        />
+                      </svg>
+                      <span className="absolute font-mono text-[9px] font-bold text-txt-primary tabular-nums">
+                        {pct}%
                       </span>
                     </div>
-                    <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-elevated">
-                      <div className="h-full btn-arena-gradient" style={{ width: `${pct}%` }} />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2 font-mono text-xs">
+                        <span className="truncate font-bold text-txt-primary">{t.name}</span>
+                        <span className="shrink-0 text-accent">
+                          {t.passed_levels}/{t.total_levels}
+                        </span>
+                      </div>
+                      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-elevated">
+                        <div className="h-full btn-arena-gradient" style={{ width: `${pct}%` }} />
+                      </div>
                     </div>
                   </Link>
                 );
@@ -276,9 +318,21 @@ export function DashboardPage() {
               </p>
             </div>
           </div>
-          <p className="mt-2 truncate font-mono text-[10px] text-txt-muted">
-            LVL {rank.level} · {rank.tier}
-          </p>
+          <div className="mt-2.5 flex items-center justify-between gap-2 font-mono text-[10px] text-txt-muted">
+            <span className="truncate">
+              NEXT RANK: {totalXp}/{rank.nextRankXp}
+            </span>
+            <div className="flex items-center gap-1 shrink-0" title={`Division ${rank.division}`}>
+              {[1, 2, 3].map((div) => (
+                <span
+                  key={div}
+                  className={`h-1.5 w-3 rounded-xs ${
+                    div <= rank.division ? "bg-accent-gold" : "bg-borderDefault"
+                  }`}
+                />
+              ))}
+            </div>
+          </div>
         </Card>
 
         <Card interactive className="border-accent-crimson/40">
@@ -322,9 +376,27 @@ export function DashboardPage() {
               Combat Skill Radar
             </h2>
             <div className="flex items-center gap-2">
-              {!hasNonZeroRadar && (
-                <Badge tone="neutral">BASELINE 0%</Badge>
-              )}
+              {!hasNonZeroRadar && <Badge tone="neutral">BASELINE 0%</Badge>}
+              <div className="flex items-center rounded-sm border border-borderDefault bg-codeBg p-0.5 font-mono text-[10px]">
+                <button
+                  type="button"
+                  onClick={() => setRadarView("RADAR")}
+                  className={`rounded-xs px-2 py-0.5 font-semibold transition-colors ${
+                    radarView === "RADAR" ? "bg-accent-soft text-accent" : "text-txt-muted hover:text-txt-primary"
+                  }`}
+                >
+                  RADAR
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRadarView("BARS")}
+                  className={`rounded-xs px-2 py-0.5 font-semibold transition-colors ${
+                    radarView === "BARS" ? "bg-accent-soft text-accent" : "text-txt-muted hover:text-txt-primary"
+                  }`}
+                >
+                  BARS
+                </button>
+              </div>
               <Link to="/analytics" className="font-mono text-xs text-accent hover:underline">
                 OPEN GRAPH →
               </Link>
@@ -332,29 +404,58 @@ export function DashboardPage() {
           </div>
           <div className="h-72 w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <RadarChart data={radarData} outerRadius="64%" margin={{ top: 10, right: 24, bottom: 10, left: 24 }}>
-                <PolarGrid stroke="var(--df-border-default)" />
-                <PolarAngleAxis
-                  dataKey="subject"
-                  tick={{ fill: "var(--df-text-secondary)", fontSize: 10 }}
-                />
-                <Radar
-                  dataKey="score"
-                  stroke="#8B5CF6"
-                  strokeWidth={2}
-                  fill="#22D3EE"
-                  fillOpacity={0.28}
-                />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: "var(--df-bg-surface)",
-                    border: "1px solid var(--df-border-default)",
-                    borderRadius: "6px",
-                    fontSize: "12px",
-                    color: "var(--df-text-primary)",
-                  }}
-                />
-              </RadarChart>
+              {radarView === "RADAR" ? (
+                <RadarChart data={radarData} outerRadius="64%" margin={{ top: 10, right: 24, bottom: 10, left: 24 }}>
+                  <PolarGrid stroke="var(--df-border-default)" />
+                  <PolarAngleAxis
+                    dataKey="subject"
+                    tick={{ fill: "var(--df-text-secondary)", fontSize: 10 }}
+                  />
+                  <Radar
+                    dataKey="score"
+                    stroke="#8B5CF6"
+                    strokeWidth={2}
+                    fill="#22D3EE"
+                    fillOpacity={0.28}
+                  />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: "var(--df-bg-surface)",
+                      border: "1px solid var(--df-border-default)",
+                      borderRadius: "6px",
+                      fontSize: "12px",
+                      color: "var(--df-text-primary)",
+                    }}
+                  />
+                </RadarChart>
+              ) : (
+                <BarChart data={radarData} margin={{ top: 8, right: 12, left: -12, bottom: 28 }}>
+                  <defs>
+                    <linearGradient id="dfDashBarGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#8B5CF6" />
+                      <stop offset="100%" stopColor="#22D3EE" />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--df-border-subtle)" />
+                  <XAxis
+                    dataKey="subject"
+                    tick={{ fill: "var(--df-text-secondary)", fontSize: 10 }}
+                    angle={-25}
+                    textAnchor="end"
+                  />
+                  <YAxis domain={[0, 100]} tick={{ fill: "var(--df-text-muted)", fontSize: 10 }} />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: "var(--df-bg-surface)",
+                      border: "1px solid var(--df-border-default)",
+                      borderRadius: "6px",
+                      fontSize: "12px",
+                      color: "var(--df-text-primary)",
+                    }}
+                  />
+                  <Bar dataKey="score" fill="url(#dfDashBarGrad)" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              )}
             </ResponsiveContainer>
           </div>
         </Card>

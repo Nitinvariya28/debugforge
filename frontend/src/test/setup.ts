@@ -17,3 +17,13 @@ if (typeof window !== "undefined" && !("IntersectionObserver" in window)) {
   (globalThis as unknown as { IntersectionObserver: typeof IntersectionObserver }).IntersectionObserver =
     MockIntersectionObserver;
 }
+
+if (typeof window !== "undefined" && !("ResizeObserver" in window)) {
+  class MockResizeObserver implements ResizeObserver {
+    disconnect() {}
+    observe() {}
+    unobserve() {}
+  }
+  (window as unknown as { ResizeObserver: typeof ResizeObserver }).ResizeObserver = MockResizeObserver;
+  (globalThis as unknown as { ResizeObserver: typeof ResizeObserver }).ResizeObserver = MockResizeObserver;
+}

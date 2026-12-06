@@ -167,9 +167,35 @@ export function TrackLevelsPage() {
                 MISSION SELECT // {(track?.name || slug || "").toUpperCase()}
               </span>
               <span className="font-mono text-[11px] font-semibold text-accent">
-                CLICK ANY HEX NODE TO INSPECT OR DEPLOY
+                {levels.filter((l) => l.state === "PASSED").length}/{levels.length} CLEARED · CLICK HEX NODE
               </span>
             </div>
+
+            {/* Act Campaign Telemetry Strip */}
+            {actBands.length > 0 && (
+              <div className="grid gap-3 sm:grid-cols-3">
+                {actBands.map((band) => {
+                  const passedInAct = band.items.filter((i) => i.state === "PASSED").length;
+                  const actPct = band.items.length > 0 ? Math.round((passedInAct / band.items.length) * 100) : 0;
+                  return (
+                    <div
+                      key={`${band.title}-stat`}
+                      className="rounded-sm border border-borderDefault/70 bg-surface/80 px-3 py-2"
+                    >
+                      <div className="flex items-center justify-between font-mono text-[10px]">
+                        <span className={`font-bold ${band.toneClass}`}>{band.title}</span>
+                        <span className="text-txt-primary tabular-nums">
+                          {passedInAct}/{band.items.length}
+                        </span>
+                      </div>
+                      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-codeBg">
+                        <div className="h-full btn-arena-gradient" style={{ width: `${actPct}%` }} />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
 
             {/* Staggered Responsive Acts */}
             <div className="space-y-6">

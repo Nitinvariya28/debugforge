@@ -14,6 +14,14 @@ import {
   Unlock,
   XCircle,
 } from "lucide-react";
+import {
+  PolarAngleAxis,
+  PolarGrid,
+  Radar,
+  RadarChart,
+  ResponsiveContainer,
+  Tooltip,
+} from "recharts";
 import { apiFetch, ApiClientError } from "@/lib/apiClient";
 import type { AttemptResult } from "@/lib/types";
 import { Card } from "@/components/ui/Card";
@@ -33,6 +41,7 @@ export function AttemptResultPage() {
   const [disputeOpen, setDisputeOpen] = useState(false);
   const [disputeReason, setDisputeReason] = useState("");
   const [disputing, setDisputing] = useState(false);
+  const [telemetryView, setTelemetryView] = useState<"BARS" | "RADAR">("BARS");
 
   useEffect(() => {
     if (!id) return;
@@ -87,6 +96,16 @@ export function AttemptResultPage() {
   }
 
   const criteriaEntries = Object.entries(result.criteria_marks || {});
+  const numericScore = Math.min(100, Math.max(0, Number(result.total_score) || 0));
+  const circumference = 2 * Math.PI * 34;
+  const matchRatioPct =
+    result.matched_summary.total_reference_count > 0
+      ? Math.round((result.matched_summary.matched_count / result.matched_summary.total_reference_count) * 100)
+      : 0;
+  const radarCriteriaData = criteriaEntries.map(([criterion, pct]) => ({
+    criterion: criterion.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()).slice(0, 14),
+    pct: Number(Number(pct).toFixed(1)),
+  }));
 
   return (
     <div className="space-y-6">
@@ -101,37 +120,78 @@ export function AttemptResultPage() {
         }`}
       >
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge tone={result.passed ? "pass" : "critical"}>
-                {result.passed ? <Trophy className="h-3 w-3" /> : <ShieldAlert className="h-3 w-3" />}
-                {result.passed ? "MISSION CLEARED // PASSED" : "MISSION FAILED // NEEDS RETRY"}
-              </Badge>
-              <span className="font-mono text-xs text-txt-muted">
-                ID {result.attempt_id.slice(0, 8).toUpperCase()}
+          <div className="flex flex-wrap items-center gap-5">
+            {/* Circular Verdict Score Ring */}
+            <div className="flex flex-col items-center justify-center rounded-md border border-borderDefault bg-codeBg px-4 py-3">
+              <div className="relative flex h-20 w-20 items-center justify-center">
+                <svg viewBox="0 0 80 80" className="h-20 w-20 -rotate-90">
+                  <circle
+                    cx="40"
+                    cy="40"
+                    r="34"
+                    fill="none"
+                    stroke="var(--df-border-default)"
+                    strokeWidth="6"
+                  />
+                  <motion.circle
+                    cx="40"
+                    cy="40"
+                    r="34"
+                    fill="none"
+                    stroke={result.passed ? "var(--df-status-pass)" : "var(--df-sev-critical)"}
+                    strokeWidth="6"
+                    strokeLinecap="round"
+                    strokeDasharray={circumference}
+                    initial={{ strokeDashoffset: circumference }}
+                    animate={{ strokeDashoffset: circumference * (1 - Math.max(0.03, numericScore / 100)) }}
+                    transition={{ duration: 0.85, ease: "easeOut" }}
+                  />
+                </svg>
+                <span
+                  className={`absolute font-display text-lg font-bold tabular-nums ${
+                    result.passed ? "text-status-pass" : "text-sev-critical"
+                  }`}
+                >
+                  {Math.round(numericScore)}%
+                </span>
+              </div>
+              <span className="mt-1 font-mono text-[10px] text-txt-muted">
+                MATCHED {matchRatioPct}%
               </span>
-              {result.xp_awarded > 0 && (
-                <Badge tone="medium">
-                  <Sparkles className="mr-1 h-3 w-3" />+{result.xp_awarded} XP EARNED
-                </Badge>
-              )}
             </div>
-            <h1 className="font-display text-3xl font-bold uppercase tracking-wide text-txt-primary">
-              Final Score:{" "}
-              <span className={`font-mono tabular-nums ${result.passed ? "text-status-pass" : "text-sev-critical"}`}>
-                {result.total_score}%
-              </span>{" "}
-              <span className="text-sm font-normal text-txt-muted">
-                (Pass Threshold {result.pass_mark}%)
-              </span>
-            </h1>
-            <p className="font-mono text-xs text-txt-secondary">
-              CONFIRMED TARGETS:{" "}
-              <strong className="text-accent">
-                {result.matched_summary.matched_count} / {result.matched_summary.total_reference_count}
-              </strong>{" "}
-              reference findings matched
-            </p>
+
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge tone={result.passed ? "pass" : "critical"}>
+                  {result.passed ? <Trophy className="h-3 w-3" /> : <ShieldAlert className="h-3 w-3" />}
+                  {result.passed ? "MISSION CLEARED // PASSED" : "MISSION FAILED // NEEDS RETRY"}
+                </Badge>
+                <span className="font-mono text-xs text-txt-muted">
+                  ID {result.attempt_id.slice(0, 8).toUpperCase()}
+                </span>
+                {result.xp_awarded > 0 && (
+                  <Badge tone="medium">
+                    <Sparkles className="mr-1 h-3 w-3" />+{result.xp_awarded} XP EARNED
+                  </Badge>
+                )}
+              </div>
+              <h1 className="font-display text-3xl font-bold uppercase tracking-wide text-txt-primary">
+                Final Score:{" "}
+                <span className={`font-mono tabular-nums ${result.passed ? "text-status-pass" : "text-sev-critical"}`}>
+                  {result.total_score}%
+                </span>{" "}
+                <span className="text-sm font-normal text-txt-muted">
+                  (Pass Threshold {result.pass_mark}%)
+                </span>
+              </h1>
+              <p className="font-mono text-xs text-txt-secondary">
+                CONFIRMED TARGETS:{" "}
+                <strong className="text-accent">
+                  {result.matched_summary.matched_count} / {result.matched_summary.total_reference_count}
+                </strong>{" "}
+                reference findings matched
+              </p>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
@@ -164,11 +224,63 @@ export function AttemptResultPage() {
       {/* Rubric Breakdown & Tactical Debrief */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         <Card className="lg:col-span-6 space-y-4">
-          <h2 className="font-display text-base font-bold uppercase tracking-wide text-txt-primary">
-            Rubric Telemetry
-          </h2>
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-display text-base font-bold uppercase tracking-wide text-txt-primary">
+              Rubric Telemetry
+            </h2>
+            {criteriaEntries.length >= 3 && (
+              <div className="flex items-center rounded-sm border border-borderDefault bg-codeBg p-0.5 font-mono text-[10px]">
+                <button
+                  type="button"
+                  onClick={() => setTelemetryView("BARS")}
+                  className={`rounded-xs px-2 py-0.5 font-semibold ${
+                    telemetryView === "BARS" ? "bg-accent-soft text-accent" : "text-txt-muted hover:text-txt-primary"
+                  }`}
+                >
+                  BARS
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTelemetryView("RADAR")}
+                  className={`rounded-xs px-2 py-0.5 font-semibold ${
+                    telemetryView === "RADAR" ? "bg-accent-soft text-accent" : "text-txt-muted hover:text-txt-primary"
+                  }`}
+                >
+                  RADAR
+                </button>
+              </div>
+            )}
+          </div>
           {criteriaEntries.length === 0 ? (
             <p className="text-xs text-txt-muted">No criterion breakdown recorded.</p>
+          ) : telemetryView === "RADAR" && criteriaEntries.length >= 3 ? (
+            <div className="h-64 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <RadarChart data={radarCriteriaData} outerRadius="64%" margin={{ top: 10, right: 20, bottom: 10, left: 20 }}>
+                  <PolarGrid stroke="var(--df-border-default)" />
+                  <PolarAngleAxis
+                    dataKey="criterion"
+                    tick={{ fill: "var(--df-text-secondary)", fontSize: 10 }}
+                  />
+                  <Radar
+                    dataKey="pct"
+                    stroke={result.passed ? "#34D399" : "#8B5CF6"}
+                    strokeWidth={2}
+                    fill={result.passed ? "#34D399" : "#22D3EE"}
+                    fillOpacity={0.25}
+                  />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: "var(--df-bg-surface)",
+                      border: "1px solid var(--df-border-default)",
+                      borderRadius: "6px",
+                      fontSize: "12px",
+                      color: "var(--df-text-primary)",
+                    }}
+                  />
+                </RadarChart>
+              </ResponsiveContainer>
+            </div>
           ) : (
             <div className="space-y-3">
               {criteriaEntries.map(([criterion, pct]) => (

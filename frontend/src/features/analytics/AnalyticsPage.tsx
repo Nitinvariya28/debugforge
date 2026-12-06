@@ -1,7 +1,20 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Swords } from "lucide-react";
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  PolarAngleAxis,
+  PolarGrid,
+  Radar,
+  RadarChart,
+  ReferenceLine,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 
 import { apiFetch } from "@/lib/apiClient";
 import type { AnalyticsResponse, ProgressResponse } from "@/lib/types";
@@ -82,20 +95,48 @@ export function AnalyticsPage() {
           <div className="flex flex-wrap items-center justify-center gap-6 py-4">
             {categoryEntries.map(([cat, raw]) => {
               const pct = Math.round(raw * 100);
-              const tone =
+              const circumference = 2 * Math.PI * 34;
+              const strokeColor =
                 pct >= 80
-                  ? "border-status-pass text-status-pass shadow-glowPass"
+                  ? "var(--df-status-pass)"
                   : pct >= 65
-                    ? "border-accent-blue text-accent-blue shadow-glowCyan"
-                    : "border-accent-gold text-accent-gold shadow-glowGold";
+                    ? "var(--df-accent-blue)"
+                    : "var(--df-accent-gold)";
+              const textTone =
+                pct >= 80
+                  ? "text-status-pass"
+                  : pct >= 65
+                    ? "text-accent-blue"
+                    : "text-accent-gold";
               return (
                 <div key={cat} className="flex flex-col items-center gap-2">
-                  <div
-                    className={`flex h-20 w-20 items-center justify-center rounded-full border-2 bg-codeBg font-display text-lg font-bold tabular-nums ${tone}`}
-                  >
-                    {pct}%
+                  <div className="relative flex h-24 w-24 items-center justify-center rounded-full bg-codeBg">
+                    <svg viewBox="0 0 80 80" className="h-24 w-24 -rotate-90">
+                      <circle
+                        cx="40"
+                        cy="40"
+                        r="34"
+                        fill="none"
+                        stroke="var(--df-border-default)"
+                        strokeWidth="6"
+                      />
+                      <circle
+                        cx="40"
+                        cy="40"
+                        r="34"
+                        fill="none"
+                        stroke={strokeColor}
+                        strokeWidth="6"
+                        strokeLinecap="round"
+                        strokeDasharray={circumference}
+                        strokeDashoffset={circumference * (1 - Math.max(0.03, pct / 100))}
+                      />
+                    </svg>
+                    <span className={`absolute font-display text-lg font-bold tabular-nums ${textTone}`}>
+                      {pct}%
+                    </span>
                   </div>
-                  <span className="max-w-[110px] truncate text-center font-mono text-[11px] capitalize text-txt-primary">
+                  <span className="max-w-[116px] truncate text-center font-mono text-[11px] capitalize text-txt-primary">
                     {cat.replace(/_/g, " ")}
                   </span>
                 </div>
@@ -105,35 +146,78 @@ export function AnalyticsPage() {
         )}
       </Card>
 
-      <Card>
-        <h2 className="mb-4 font-display text-base font-bold uppercase tracking-wide">
-          Mastery Distribution (%)
-        </h2>
-        <div className="h-72 w-full">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={chartData} margin={{ left: 0, right: 12, bottom: 32 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="var(--df-border-subtle)" />
-              <XAxis
-                dataKey="category"
-                tick={{ fill: "var(--df-text-secondary)", fontSize: 10 }}
-                angle={-22}
-                textAnchor="end"
-              />
-              <YAxis domain={[0, 100]} tick={{ fill: "var(--df-text-muted)", fontSize: 11 }} />
-              <Tooltip
-                contentStyle={{
-                  backgroundColor: "var(--df-bg-surface)",
-                  border: "1px solid var(--df-border-default)",
-                  borderRadius: "6px",
-                  fontSize: "12px",
-                  color: "var(--df-text-primary)",
-                }}
-              />
-              <Bar dataKey="masteryPct" fill="#8B5CF6" radius={[4, 4, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      </Card>
+      <div className="grid gap-6 lg:grid-cols-12">
+        <Card className="lg:col-span-5">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="font-display text-base font-bold uppercase tracking-wide">
+              Tactical Skill Radar
+            </h2>
+            <Badge tone="cyan">10 AXES</Badge>
+          </div>
+          <div className="h-72 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <RadarChart
+                data={chartData.map((d) => ({ ...d, short: d.category.slice(0, 11) }))}
+                outerRadius="64%"
+                margin={{ top: 10, right: 20, bottom: 10, left: 20 }}
+              >
+                <PolarGrid stroke="var(--df-border-default)" />
+                <PolarAngleAxis dataKey="short" tick={{ fill: "var(--df-text-secondary)", fontSize: 10 }} />
+                <Radar dataKey="masteryPct" stroke="#8B5CF6" strokeWidth={2} fill="#22D3EE" fillOpacity={0.28} />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: "var(--df-bg-surface)",
+                    border: "1px solid var(--df-border-default)",
+                    borderRadius: "6px",
+                    fontSize: "12px",
+                    color: "var(--df-text-primary)",
+                  }}
+                />
+              </RadarChart>
+            </ResponsiveContainer>
+          </div>
+        </Card>
+
+        <Card className="lg:col-span-7">
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="font-display text-base font-bold uppercase tracking-wide">
+              Mastery Distribution (%)
+            </h2>
+            <span className="font-mono text-[10px] text-status-pass">TARGET 70%</span>
+          </div>
+          <div className="h-72 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={chartData} margin={{ left: 0, right: 12, bottom: 32 }}>
+                <defs>
+                  <linearGradient id="dfAnalyticsBarGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#8B5CF6" />
+                    <stop offset="100%" stopColor="#22D3EE" />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--df-border-subtle)" />
+                <XAxis
+                  dataKey="category"
+                  tick={{ fill: "var(--df-text-secondary)", fontSize: 10 }}
+                  angle={-22}
+                  textAnchor="end"
+                />
+                <YAxis domain={[0, 100]} tick={{ fill: "var(--df-text-muted)", fontSize: 11 }} />
+                <ReferenceLine y={70} stroke="var(--df-status-pass)" strokeDasharray="4 4" />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: "var(--df-bg-surface)",
+                    border: "1px solid var(--df-border-default)",
+                    borderRadius: "6px",
+                    fontSize: "12px",
+                    color: "var(--df-text-primary)",
+                  }}
+                />
+                <Bar dataKey="masteryPct" fill="url(#dfAnalyticsBarGrad)" radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </Card>
+      </div>
 
       <div className="grid gap-6 md:grid-cols-2">
         <Card className="space-y-3">

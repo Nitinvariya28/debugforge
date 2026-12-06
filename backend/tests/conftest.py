@@ -7,7 +7,8 @@ import pytest
 
 @pytest.fixture(autouse=True)
 def _isolate_live_llm_keys(settings):
-    """Clear .env LLM and Qdrant endpoints per test so offline tests stay deterministic."""
+    """Clear .env LLM, Qdrant, and S3 endpoints per test so offline tests stay deterministic."""
     settings.GEMINI_API_KEY = ""
     settings.HF_TOKEN = ""
     settings.QDRANT_URL = ""
+    settings.STORAGE_BACKEND = "local"

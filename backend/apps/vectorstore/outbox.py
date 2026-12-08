@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import io
 from pathlib import Path
 from typing import Any
@@ -148,7 +149,12 @@ def enqueue_project_chunks(project: LargeProject, chunk_lines: int = 60) -> int:
                 chunk = lines[start_idx : start_idx + chunk_lines]
                 start_line = start_idx + 1
                 end_line = start_idx + len(chunk)
-                entity_id = f"{project.id}:{rel}:{start_line}"
+                raw_entity_id = f"{project.id}:{rel}:{start_line}"
+                entity_id = (
+                    raw_entity_id
+                    if len(raw_entity_id) <= 64
+                    else hashlib.sha256(raw_entity_id.encode("utf-8")).hexdigest()[:64]
+                )
                 VectorOutbox.objects.update_or_create(
                     collection="project_chunks",
                     entity_type="ProjectChunk",

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import os
+import ssl
 from datetime import timedelta
 from pathlib import Path
 
@@ -104,6 +105,8 @@ DB_OPTIONS: dict[str, object] = {
 DB_SSL_CA = os.environ.get("DB_SSL_CA", "").strip()
 if DB_SSL_CA:
     DB_OPTIONS["ssl"] = {"ca": DB_SSL_CA}
+elif os.environ.get("DB_SSL", "").lower() == "true" or "tidbcloud.com" in DB_HOST:
+    DB_OPTIONS["ssl"] = ssl.create_default_context()
 
 DATABASES = {
     "default": {
@@ -114,6 +117,7 @@ DATABASES = {
         "HOST": DB_HOST,
         "PORT": DB_PORT,
         "CONN_MAX_AGE": 60,
+        "CONN_HEALTH_CHECKS": True,
         "OPTIONS": DB_OPTIONS,
     }
 }

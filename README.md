@@ -1,14 +1,10 @@
-![DebugForge Platform Banner](.github/assets/debugforge-banner.jpg)
-
 # DebugForge
 
 A report-based software debugging and system architecture training platform built with Django 5, DRF, MySQL/TiDB, React 18, TypeScript, Gemini REST, Qdrant, and S3-compatible storage.
 
 - **Live Frontend (Vercel):** https://debugforge-eta.vercel.app
 - **Live Backend Health (Render):** https://debugforge.onrender.com/api/v1/health/
-- **Live Swagger API Docs:** https://debugforge.onrender.com/api/v1/docs/
-- **Live Django Admin:** https://debugforge.onrender.com/admin/
-- **GitHub Repository:** https://github.com/Nitinvariya28/debugforge
+
 
 ---
 

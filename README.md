@@ -5,7 +5,10 @@
 A report-based software debugging and system architecture training platform built with Django 5, DRF, MySQL/TiDB, React 18, TypeScript, Gemini REST, Qdrant, and S3-compatible storage.
 
 - **Live Frontend (Vercel):** https://debugforge-eta.vercel.app
-- **Live Backend API (Render):** https://debugforge.onrender.com/api/v1/health/
+- **Live Backend Health (Render):** https://debugforge.onrender.com/api/v1/health/
+- **Live Swagger API Docs:** https://debugforge.onrender.com/api/v1/docs/
+- **Live Django Admin:** https://debugforge.onrender.com/admin/
+- **GitHub Repository:** https://github.com/Nitinvariya28/debugforge
 
 ---
 
@@ -91,48 +94,93 @@ project/
 
 ---
 
-## 6. Setup and Verification
+## 6. Step-by-Step Installation and Initialization
 
-### Local Setup (Backend and Frontend)
+### Prerequisites and Service Links
+- **Runtime:** [Python 3.11+](https://www.python.org/downloads/), [Node.js 20+](https://nodejs.org/), and [MySQL 8.0+](https://dev.mysql.com/downloads/) (or [TiDB Cloud Serverless](https://tidbcloud.com/))
+- **Free Cloud Keys (Optional for Live AI/Cloud Mode):**
+  - **Gemini API Key:** [Google AI Studio](https://aistudio.google.com/apikey)
+  - **S3 Object Storage:** [Supabase Storage](https://supabase.com/) (or keep `STORAGE_BACKEND=local`)
+  - **Vector Database:** [Qdrant Cloud](https://cloud.qdrant.io/) (or leave `QDRANT_URL=` empty for offline mode)
+  - **Hosting:** [Render](https://render.com/) (Backend) and [Vercel](https://vercel.com/) (Frontend)
 
-1. **Create database** in MySQL 8 or TiDB Cloud (`CREATE DATABASE debugforge CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;`).
-2. **Configure backend environment and seed data:**
-   ```powershell
-   python -m venv venv
-   .\venv\Scripts\python.exe -m pip install -r backend\requirements.txt
-   Copy-Item backend\.env.example backend\.env
-   # Fill MySQL/TiDB, GEMINI_API_KEY, and optional S3/Qdrant keys in backend/.env
+### Step 1: Clone the Repository
+```powershell
+git clone https://github.com/Nitinvariya28/debugforge.git
+cd debugforge
+```
 
-   .\venv\Scripts\python.exe backend\manage.py migrate
-   .\venv\Scripts\python.exe backend\manage.py seed_curriculum
-   .\venv\Scripts\python.exe backend\manage.py import_content_bank
-   .\venv\Scripts\python.exe backend\manage.py seed_reserve_cases
-   .\venv\Scripts\python.exe backend\manage.py seed_demo_data
-   .\venv\Scripts\python.exe backend\manage.py reconcile_db
-   .\venv\Scripts\python.exe backend\manage.py runserver 127.0.0.1:8000
-   ```
-3. **Configure and run frontend:**
-   ```powershell
-   Copy-Item frontend\.env.example frontend\.env
-   Set-Location .\frontend
-   npm install
-   npm run dev
-   ```
+### Step 2: Create the Database (MySQL 8 or TiDB Cloud)
+Run the following SQL once in MySQL or the [TiDB Cloud](https://tidbcloud.com/) SQL Editor:
+```sql
+CREATE DATABASE IF NOT EXISTS debugforge CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+```
 
-### Seeded Demo Accounts (Password: `DebugForge!Demo2026`)
+### Step 3: Install Backend Dependencies and Configure `backend/.env`
+```powershell
+python -m venv venv
+.\venv\Scripts\python.exe -m pip install -r backend\requirements.txt
+Copy-Item backend\.env.example backend\.env
+```
+Open `backend/.env` and set your database, Gemini, and optional cloud credentials:
+```env
+DJANGO_SETTINGS_MODULE=config.settings.dev
+MYSQL_DATABASE=debugforge
+MYSQL_USER=your-db-user
+MYSQL_PASSWORD=your-db-password
+MYSQL_HOST=127.0.0.1
+MYSQL_PORT=3306
+
+LLM_PROVIDER=gemini
+GEMINI_API_KEY=your-google-ai-studio-key
+
+# Use "local" for disk storage OR "s3" for Supabase S3 / Cloudflare R2
+STORAGE_BACKEND=local
+# Optional Qdrant Cloud REST endpoint
+QDRANT_URL=
+QDRANT_API_KEY=
+```
+
+### Step 4: Initialize Database, Seed Curriculum, and Start Backend
+```powershell
+.\venv\Scripts\python.exe backend\manage.py migrate
+.\venv\Scripts\python.exe backend\manage.py seed_curriculum
+.\venv\Scripts\python.exe backend\manage.py import_content_bank
+.\venv\Scripts\python.exe backend\manage.py seed_reserve_cases
+.\venv\Scripts\python.exe backend\manage.py seed_demo_data
+.\venv\Scripts\python.exe backend\manage.py reconcile_db
+
+# Optional: sync embeddings to Qdrant Cloud (if QDRANT_URL is set)
+.\venv\Scripts\python.exe backend\manage.py sync_vector_outbox --batch-size 100
+
+# Start Django server (API: http://127.0.0.1:8000/api/v1/ | Swagger: /api/v1/docs/ | Admin: /admin/)
+.\venv\Scripts\python.exe backend\manage.py runserver 127.0.0.1:8000
+```
+
+### Step 5: Install Frontend Dependencies and Start Vite
+```powershell
+Copy-Item frontend\.env.example frontend\.env
+Set-Location .\frontend
+npm install
+npm run dev
+```
+Open **http://localhost:5173** in your browser.
+
+### Step 6: Seeded Demo Accounts (Password: `DebugForge!Demo2026`)
 - **Admin:** `admin@debugforge.dev`
 - **Reviewer:** `reviewer@debugforge.dev`
 - **Learners:** `aarav.patel@example.com`, `maya.chen@example.com`
 
-### Verification Commands
-
+### Step 7: Verification and Cloud Deployment Summary
 ```powershell
-# Backend system, OpenAPI schema, DB health, and 28 pytest cases
+# Backend checks, OpenAPI validation, DB consistency audit, and 28 pytest tests
 .\venv\Scripts\python.exe backend\manage.py check
 .\venv\Scripts\python.exe backend\manage.py spectacular --validate --fail-on-warn
 .\venv\Scripts\python.exe backend\manage.py reconcile_db --check-only
 Set-Location .\backend; ..\venv\Scripts\pytest.exe
 
-# Frontend production build and 6 Vitest cases
+# Frontend production build and 6 Vitest tests
 Set-Location .\frontend; npm run build; npm test
 ```
+- **Render (Backend):** Set Root Directory to `backend`, Build Command `pip install -r requirements.txt && python manage.py collectstatic --noinput`, Start Command `gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --timeout 120`, and `DJANGO_SETTINGS_MODULE=config.settings.prod`.
+- **Vercel (Frontend):** Set Root Directory to `frontend`, Build Command `npm run build`, Output Directory `dist`, and `VITE_API_BASE_URL=https://<your-render-domain>/api/v1` (`CORS_ALLOWED_ORIGINS` and `CSRF_TRUSTED_ORIGINS` on Render must match the Vercel URL).
